@@ -1,5 +1,7 @@
 package com.xingchen.coffeeshop.entity;
 
+import java.time.LocalDateTime;
+
 public class User {
      private Long id;
      private String username;
@@ -7,7 +9,15 @@ public class User {
      private String nickname;
      private String phone;
      private String role;
+     private LocalDateTime createAt;
 
+    public LocalDateTime getCreateAt() {
+        return createAt;
+    }
+
+    public void setCreateAt(LocalDateTime createAt) {
+        this.createAt = createAt;
+    }
 
     public Long getId() {
         return id;
