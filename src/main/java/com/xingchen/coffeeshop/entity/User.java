@@ -1,11 +1,13 @@
 package com.xingchen.coffeeshop.entity;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.LocalDateTime;
 
 public class User {
      private Long id;
      private String username;
-     private String password;
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    private String password;//安全性修改 返回给前端不输出
      private String nickname;
      private String phone;
      private String role;

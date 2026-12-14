@@ -1,4 +1,4 @@
-package com.xingchen.coffeeshop.request;
+package com.xingchen.coffeeshop.dto;
 
 public class LoginRequest   {
     private String username;
