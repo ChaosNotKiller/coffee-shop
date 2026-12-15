@@ -9,11 +9,24 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://localhost:3306/coffee_shop?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
     username: root
-    password: 123456
+    password: 12345678
 
   sql:
     init:
       mode: never
 
+
   jackson:
     time-zone: Asia/Shanghai
+#    Spring Boot 4
+    datatype:
+      datetime:
+        write-dates-as-timestamps: false
+
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+
+logging:
+  level:
+    com.xingchen.coffeeshop.mapper: debug
