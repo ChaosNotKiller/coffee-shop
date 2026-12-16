@@ -39,15 +39,15 @@ public class AuthController {
         this.authService = authService;
     }
 
-    @PostMapping("/login")
-    public Result<LoginUser> login(@RequestBody LoginRequest req, HttpServletRequest request) {
-        LoginUser user = authService.login(req.getUsername(), req.getPassword());
-        //登录成功后把用户放进 session
-        request.getSession(true).setAttribute(WebConfig.SESSION_KEY, user);
-        return Result.ok(user);
-    }
+@PostMapping("/login")
+public Result<LoginUser> login(@RequestBody LoginRequest req, HttpServletRequest request) {
+    LoginUser user = authService.login(req.getUsername(), req.getPassword());
+    //登录成功后把用户放进 session
+    request.getSession(true).setAttribute(WebConfig.SESSION_KEY, user);
+    return Result.ok(user);
+}
 
-    @PostMapping("/logout")
+@PostMapping("/logout")
     public Result<Void> logout(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
         if (session != null) {
