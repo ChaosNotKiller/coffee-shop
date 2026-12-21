@@ -8,7 +8,8 @@ import com.xingchen.coffeeshop.entity.User;
 import com.xingchen.coffeeshop.common.BizException;
 import com.xingchen.coffeeshop.dto.RegisterRequest;
 import java.time.LocalDateTime;
-
+import com.xingchen.coffeeshop.common.PageResult;
+import java.util.List;
 import java.util.Set;
 
 @Service
@@ -60,6 +61,7 @@ public class AuthService {
 
 
 
+
     public void updateProfile(LoginUser loginUser, String nickname, String phone) {
         if (nickname == null || nickname.trim().isEmpty()) {
             throw new BizException("昵称不能为空");
@@ -72,4 +74,76 @@ public class AuthService {
         user.setPhone(phone);
         userMapper.updateProfile(user);
     }
+
+
+    public PageResult<User> pageUsers(String keyword, String role, int page, int size) {
+        int offset = (page - 1) * size;
+        List<User> list = userMapper.page(keyword, role, offset, size);
+        long total = userMapper.count(keyword, role);
+        return PageResult.of(total, list);
+    }
+
+    public void createStaff(User form) {
+        checkAccountForm(form, true);
+        if (userMapper.findByUsername(form.getUsername().trim()) != null) {
+            throw new BizException("该账号已存在");
+        }
+        form.setUsername(form.getUsername().trim());
+        form.setPassword(PasswordUtil.encode(form.getPassword()));
+        form.setCreatedAt(LocalDateTime.now());
+        userMapper.insert(form);
+    }
+
+    public void updateStaff(User form) {
+        if (form.getId() == null) {
+            throw new BizException("缺少用户 id");
+        }
+        if (userMapper.findById(form.getId()) == null) {
+            throw new BizException("用户不存在");
+        }
+        checkAccountForm(form, false);
+        form.setNickname(form.getNickname().trim());
+        userMapper.updateByAdmin(form);
+    }
+
+    public void resetPassword(Long id, String password) {
+        if (isBlank(password) || password.length() < 6) {
+            throw new BizException("密码至少 6 位");
+        }
+        if (userMapper.findById(id) == null) {
+            throw new BizException("用户不存在");
+        }
+        userMapper.updatePassword(id, PasswordUtil.encode(password));
+    }
+
+    public void deleteStaff(Long id, Long currentUserId) {
+        if (id.equals(currentUserId)) {
+            throw new BizException("不能删除当前登录的账号");
+        }
+        if (userMapper.findById(id) == null) {
+            throw new BizException("用户不存在");
+        }
+        userMapper.deleteById(id);
+    }
+
+    private void checkAccountForm(User form, boolean needPassword) {
+        if (isBlank(form.getUsername())) {
+            throw new BizException("请填写账号");
+        }
+        if (needPassword && (isBlank(form.getPassword()) || form.getPassword().length() < 6)) {
+            throw new BizException("密码至少 6 位");
+        }
+        if (isBlank(form.getNickname())) {
+            throw new BizException("请填写昵称");
+        }
+        if (form.getRole() == null || !ROLES.contains(form.getRole())) {
+            throw new BizException("角色不合法");
+        }
+        form.setUsername(form.getUsername().trim());
+    }
+
+    private boolean isBlank(String s) {
+        return s == null || s.trim().isEmpty();
+    }
+
 }
