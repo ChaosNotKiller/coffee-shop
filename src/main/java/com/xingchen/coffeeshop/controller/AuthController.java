@@ -17,19 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
-//1. 浏览器 POST /api/auth/login  {username,password}
-//2. AuthController调用AuthService.login
-//3. AuthService调用UserMapper.findByUsername按用户名查User
-//4. PasswordUtil.matches比较密码
-//5. 成功：构造LoginUser放进Session
-//6. 返回{code:0,data:LoginUser}浏览器拿到JSESSIONID Cookie
-//7. 之后浏览器自动带 ookie请求/api/auth/me、/api/orders等
-//8. AuthInterceptor从Session取LoginUser 取不到401 角色不对403
-
-
-
-
-
+// 登录校验通过后把 LoginUser 写入 Session，后续请求通过 JSESSIONID 识别会话。
+// AuthInterceptor未登录返回 401，角色不符返回 403。
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
