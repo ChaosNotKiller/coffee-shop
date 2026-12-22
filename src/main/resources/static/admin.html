@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理端 - 咖啡点单系统</title>
+    <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<nav class="nav">
+    <div class="brand">☕ 咖啡点单 <small>管理端</small></div>
+    <div class="tabs">
+        <button class="tab active" data-view="products" onclick="switchView('products')">商品管理</button>
+        <button class="tab" data-view="specs" onclick="switchView('specs')">规格管理</button>
+        <button class="tab" data-view="users" onclick="switchView('users')">员工账号</button>
+        <button class="tab" data-view="orders" onclick="switchView('orders')">订单管理</button>
+    </div>
+    <div class="user">
+        <span id="user-name"></span>
+        <button onclick="doLogout()">退出</button>
+    </div>
+</nav>
+
+<main class="page">
+    <!-- 商品管理 -->
+    <section id="view-products">
+        <div class="panel">
+            <div class="row">
+                <select id="p-category">
+                    <option value="">全部分类</option>
+                </select>
+                <input id="p-keyword" placeholder="商品名称" style="width:150px">
+                <select id="p-status">
+                    <option value="">全部状态</option>
+                    <option value="ON">上架中</option>
+                    <option value="OFF">已下架</option>
+                </select>
+                <button class="btn" onclick="searchProducts()">查询</button>
+                <span class="spacer"></span>
+                <button class="btn primary" onclick="openProductForm()">+ 新增商品</button>
+            </div>
+        </div>
+        <div class="panel">
+            <table>
+                <thead>
+                <tr>
+                    <th style="width:60px">图片</th>
+                    <th>名称</th>
+                    <th>分类</th>
+                    <th>基础价</th>
+                    <th>状态</th>
+                    <th>排序</th>
+                    <th style="width:190px">操作</th>
+                </tr>
+                </thead>
+                <tbody id="product-rows"></tbody>
+            </table>
+            <div class="pager" id="product-pager"></div>
+        </div>
+    </section>
+
+    <!-- 规格管理 -->
+    <section id="view-specs" style="display:none">
+        <div class="hint" style="margin:0 0 14px">
+            规格不写死在代码里：加价、停用、新增选项都在这里改，改完顾客端立刻生效。
+        </div>
+        <div id="spec-groups"></div>
+    </section>
+
+    <!-- 员工账号 -->
+    <section id="view-users" style="display:none">
+        <div class="panel">
+            <div class="row">
+                <input id="u-keyword" placeholder="账号 / 昵称" style="width:170px">
+                <select id="u-role">
+                    <option value="">全部角色</option>
+                    <option value="CUSTOMER">顾客</option>
+                    <option value="STAFF">店员</option>
+                    <option value="ADMIN">管理员</option>
+                </select>
+                <button class="btn" onclick="searchUsers()">查询</button>
+                <span class="spacer"></span>
+                <button class="btn primary" onclick="openUserForm()">+ 新增账号</button>
+            </div>
+        </div>
+        <div class="panel">
+            <table>
+                <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>账号</th>
+                    <th>昵称</th>
+                    <th>电话</th>
+                    <th>角色</th>
+                    <th>创建时间</th>
+                    <th style="width:230px">操作</th>
+                </tr>
+                </thead>
+                <tbody id="user-rows"></tbody>
+            </table>
+            <div class="pager" id="user-pager"></div>
+        </div>
+    </section>
+
+    <!-- 订单管理 -->
+    <section id="view-orders" style="display:none">
+        <div class="panel">
+            <div class="row">
+                <select id="o-status">
+                    <option value="">全部状态</option>
+                    <option value="UNPAID">待支付</option>
+                    <option value="PAID">已支付</option>
+                    <option value="MAKING">制作中</option>
+                    <option value="DONE">已完成</option>
+                    <option value="CANCELLED">已取消</option>
+                </select>
+                <input id="o-date" type="date">
+                <input id="o-keyword" placeholder="顾客昵称 / 账号 / 手机号" style="width:200px">
+                <button class="btn" onclick="searchOrders()">查询</button>
+            </div>
+        </div>
+        <div class="panel">
+            <table>
+                <thead>
+                <tr>
+                    <th>订单号</th>
+                    <th>顾客</th>
+                    <th>金额</th>
+                    <th>状态</th>
+                    <th>取餐号</th>
+                    <th>下单时间</th>
+                    <th style="width:80px">操作</th>
+                </tr>
+                </thead>
+                <tbody id="order-rows"></tbody>
+            </table>
+            <div class="pager" id="order-pager"></div>
+        </div>
+    </section>
+</main>
+
+<!-- 商品新增/编辑弹窗 -->
+<div class="mask hidden" id="product-modal">
+    <div class="modal">
+        <h3 id="product-modal-title">新增商品</h3>
+        <div class="field">
+            <label>商品名称</label>
+            <input id="f-name">
+        </div>
+        <div class="row">
+            <div class="field" style="flex:1">
+                <label>分类</label>
+                <select id="f-category" style="width:100%"></select>
+            </div>
+            <div class="field" style="flex:1">
+                <label>基础价格（元）</label>
+                <input id="f-price" type="number" step="0.01" min="0">
+            </div>
+        </div>
+        <div class="field">
+            <label>简介</label>
+            <textarea id="f-desc" rows="2"></textarea>
+        </div>
+        <div class="row">
+            <div class="field" style="flex:1">
+                <label>图片地址</label>
+                <input id="f-image" placeholder="/img/p1.svg">
+            </div>
+            <div class="field" style="width:110px">
+                <label>排序</label>
+                <input id="f-sort" type="number" value="0">
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn" onclick="closeModal('product-modal')">取消</button>
+            <button class="btn primary" onclick="saveProduct()">保存</button>
+        </div>
+    </div>
+</div>
+
+<!-- 员工新增/编辑弹窗 -->
+<div class="mask hidden" id="user-modal">
+    <div class="modal">
+        <h3 id="user-modal-title">新增账号</h3>
+        <div class="field">
+            <label>账号</label>
+            <input id="g-username">
+        </div>
+        <div class="field" id="g-password-field">
+            <label>密码（至少 6 位）</label>
+            <input id="g-password" type="password">
+        </div>
+        <div class="row">
+            <div class="field" style="flex:1">
+                <label>昵称</label>
+                <input id="g-nickname">
+            </div>
+            <div class="field" style="flex:1">
+                <label>电话</label>
+                <input id="g-phone">
+            </div>
+        </div>
+        <div class="field">
+            <label>角色</label>
+            <select id="g-role">
+                <option value="STAFF">店员</option>
+                <option value="ADMIN">管理员</option>
+                <option value="CUSTOMER">顾客</option>
+            </select>
+        </div>
+        <div class="modal-footer">
+            <button class="btn" onclick="closeModal('user-modal')">取消</button>
+            <button class="btn primary" onclick="saveUser()">保存</button>
+        </div>
+    </div>
+</div>
+
+<!-- 订单详情弹窗 -->
+<div class="mask hidden" id="detail-modal">
+    <div class="modal wide" id="detail-body"></div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/admin.js"></script>
+</body>
+</html>

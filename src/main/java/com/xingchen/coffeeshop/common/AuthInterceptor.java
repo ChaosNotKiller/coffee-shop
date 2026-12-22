@@ -1,13 +1,23 @@
 package com.xingchen.coffeeshop.common;
 
+import com.xingchen.coffeeshop.entity.User;
+import com.xingchen.coffeeshop.mapper.UserMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 import java.nio.charset.StandardCharsets;
 
+@Component
 public class AuthInterceptor implements HandlerInterceptor {
+
+    private final UserMapper userMapper;
+
+    public AuthInterceptor(UserMapper userMapper) {
+        this.userMapper = userMapper;
+    }
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
@@ -24,6 +34,19 @@ public class AuthInterceptor implements HandlerInterceptor {
             return false;
         }
 
+        //每次受保护请求都回查数据库，避免账号被删除或角色被修改后旧session
+        User dbUser = userMapper.findById(user.getId());
+        if (dbUser == null) {
+            session.invalidate();
+            writeJson(response, 401, "账号不存在或已被删除，请重新登录");
+            return false;
+        }
+        if (!dbUser.getRole().equals(user.getRole())) {
+            session.invalidate();
+            writeJson(response, 401, "账号角色已变更，请重新登录");
+            return false;
+        }
+
         String uri = request.getRequestURI();
         if (uri.startsWith("/api/admin/") && !"ADMIN".equals(user.getRole())) {
             writeJson(response, 403, "只有管理员才能操作");
@@ -31,6 +54,11 @@ public class AuthInterceptor implements HandlerInterceptor {
         }
         if (uri.startsWith("/api/staff/") && !"STAFF".equals(user.getRole())) {
             writeJson(response, 403, "只有店员才能操作");
+            return false;
+        }
+        if ((uri.equals("/api/orders") || uri.startsWith("/api/orders/"))
+                && !"CUSTOMER".equals(user.getRole())) {
+            writeJson(response, 403, "只有顾客才能操作");
             return false;
         }
         return true;

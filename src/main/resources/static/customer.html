@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>顾客端 - 咖啡点单系统</title>
+    <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<nav class="nav">
+    <div class="brand">☕ 咖啡点单 <small>顾客端</small></div>
+    <div class="tabs">
+        <button class="tab active" data-view="menu" onclick="switchView('menu')">点单</button>
+        <button class="tab" data-view="orders" onclick="switchView('orders')">我的订单</button>
+    </div>
+    <div class="user">
+        <span id="user-name"></span>
+        <button onclick="openProfile()">修改资料</button>
+        <button onclick="doLogout()">退出</button>
+    </div>
+</nav>
+
+<main class="page">
+    <!-- 点单 -->
+    <section id="view-menu">
+        <div class="row" style="margin-bottom:14px">
+            <input id="search" placeholder="搜索商品名称" style="width:220px">
+            <button class="btn" id="btn-search">搜索</button>
+            <span class="spacer"></span>
+            <span class="muted" id="menu-total"></span>
+        </div>
+
+        <div class="chips" id="category-chips"></div>
+        <div class="grid" id="product-grid"></div>
+        <div class="pager" id="menu-pager"></div>
+    </section>
+
+    <!-- 我的订单 -->
+    <section id="view-orders" style="display:none">
+        <div class="chips" id="status-chips"></div>
+        <div id="order-list"></div>
+        <div class="pager" id="order-pager"></div>
+    </section>
+</main>
+
+<!-- 底部购物车栏 -->
+<div class="cart-bar">
+    <span class="muted">购物车 <b id="cart-count">0</b> 件</span>
+    <span class="spacer"></span>
+    <span class="muted">合计</span>
+    <span class="total" id="cart-total">¥0.00</span>
+    <button class="btn ghost" onclick="clearCart()">清空</button>
+    <button class="btn primary" onclick="openCart()">去结算</button>
+</div>
+
+<!-- 选规格弹窗 -->
+<div class="mask hidden" id="spec-modal">
+    <div class="modal" id="spec-body"></div>
+</div>
+
+<!-- 购物车弹窗 -->
+<div class="mask hidden" id="cart-modal">
+    <div class="modal" id="cart-body"></div>
+</div>
+
+<!-- 支付 / 取餐号弹窗 -->
+<div class="mask hidden" id="pay-modal">
+    <div class="modal" id="pay-body"></div>
+</div>
+
+<!-- 订单详情弹窗 -->
+<div class="mask hidden" id="detail-modal">
+    <div class="modal wide" id="detail-body"></div>
+</div>
+
+<!-- 修改资料弹窗 -->
+<div class="mask hidden" id="profile-modal">
+    <div class="modal">
+        <h3>修改个人资料</h3>
+        <div class="field">
+            <label>昵称</label>
+            <input id="profile-nickname">
+        </div>
+        <div class="field">
+            <label>手机号</label>
+            <input id="profile-phone">
+        </div>
+        <div class="modal-footer">
+            <button class="btn" onclick="closeModal('profile-modal')">取消</button>
+            <button class="btn primary" onclick="saveProfile()">保存</button>
+        </div>
+    </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/customer.js"></script>
+</body>
+</html>

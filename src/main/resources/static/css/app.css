@@ -1,0 +1,748 @@
+/* ============================================================
+   连锁咖啡点单系统 —— 公共样式（三个端共用）
+   朴素为主，够用就行，考核不要求界面美观
+   ============================================================ */
+:root {
+    --brown: #6f4e37;
+    --brown-dark: #4a3227;
+    --brown-light: #a67c52;
+    --cream: #f7f2ec;
+    --card: #ffffff;
+    --text: #2d2621;
+    --muted: #8b7f75;
+    --border: #e8e0d8;
+    --green: #2e8b57;
+    --orange: #d98324;
+    --red: #c0392b;
+    --blue: #2f6fb5;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+    background: var(--cream);
+    color: var(--text);
+    font-size: 14px;
+}
+
+a {
+    color: var(--brown);
+}
+
+/* ---------------- 顶部导航 ---------------- */
+.nav {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 0 24px;
+    height: 56px;
+    background: var(--brown-dark);
+    color: #fff;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+}
+
+.nav .brand {
+    font-size: 17px;
+    font-weight: bold;
+    letter-spacing: 1px;
+}
+
+.nav .brand small {
+    font-weight: normal;
+    opacity: .7;
+    margin-left: 6px;
+    font-size: 12px;
+}
+
+.nav .tabs {
+    display: flex;
+    gap: 4px;
+    flex: 1;
+}
+
+.nav .tab {
+    padding: 6px 14px;
+    border-radius: 16px;
+    cursor: pointer;
+    color: #e8ddd3;
+    border: none;
+    background: transparent;
+    font-size: 14px;
+}
+
+.nav .tab.active {
+    background: rgba(255, 255, 255, .18);
+    color: #fff;
+}
+
+.nav .user {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: #e8ddd3;
+}
+
+.nav .user button {
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, .4);
+    color: #fff;
+    padding: 4px 10px;
+    border-radius: 12px;
+    cursor: pointer;
+}
+
+/* ---------------- 页面容器 ---------------- */
+.page {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 20px 24px 110px;
+}
+
+.page.narrow {
+    max-width: 960px;
+}
+
+h2 {
+    font-size: 18px;
+    margin: 4px 0 16px;
+}
+
+.muted {
+    color: var(--muted);
+}
+
+.row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.spacer {
+    flex: 1;
+}
+
+/* ---------------- 按钮 ---------------- */
+.btn {
+    padding: 7px 16px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    cursor: pointer;
+    font-size: 13px;
+    transition: .15s;
+}
+
+.btn:hover {
+    border-color: var(--brown-light);
+}
+
+.btn.primary {
+    background: var(--brown);
+    border-color: var(--brown);
+    color: #fff;
+}
+
+.btn.primary:hover {
+    background: var(--brown-dark);
+}
+
+.btn.danger {
+    border-color: var(--red);
+    color: var(--red);
+}
+
+.btn.ghost {
+    background: transparent;
+}
+
+.btn.sm {
+    padding: 3px 10px;
+    font-size: 12px;
+}
+
+.btn:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+
+/* ---------------- 输入框 ---------------- */
+input, select, textarea {
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+    font-family: inherit;
+    background: #fff;
+    color: var(--text);
+}
+
+input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--brown-light);
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-bottom: 12px;
+}
+
+.field label {
+    font-size: 13px;
+    color: var(--muted);
+}
+
+/* ---------------- 分类筛选 ---------------- */
+.chips {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+
+.chip {
+    padding: 6px 16px;
+    border-radius: 18px;
+    border: 1px solid var(--border);
+    background: #fff;
+    cursor: pointer;
+    font-size: 13px;
+}
+
+.chip.active {
+    background: var(--brown);
+    border-color: var(--brown);
+    color: #fff;
+}
+
+/* ---------------- 商品卡片 ---------------- */
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 16px;
+}
+
+.card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.card img {
+    width: 100%;
+    height: 130px;
+    object-fit: cover;
+    background: #f3ece4;
+    display: block;
+}
+
+.card .body {
+    padding: 10px 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+}
+
+.card .name {
+    font-weight: bold;
+    font-size: 15px;
+}
+
+.card .desc {
+    color: var(--muted);
+    font-size: 12px;
+    min-height: 32px;
+    line-height: 1.4;
+}
+
+.card .bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: auto;
+}
+
+.price {
+    color: var(--red);
+    font-weight: bold;
+    font-size: 16px;
+}
+
+.price::before {
+    content: "¥";
+    font-size: 12px;
+    margin-right: 1px;
+}
+
+/* ---------------- 购物车底栏 ---------------- */
+.cart-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: #fff;
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, .06);
+    padding: 10px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    z-index: 30;
+}
+
+.cart-bar .info {
+    flex: 1;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.cart-bar .total {
+    color: var(--red);
+    font-size: 18px;
+    font-weight: bold;
+}
+
+/* ---------------- 弹窗 ---------------- */
+.mask {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, .45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    padding: 20px;
+}
+
+.mask.hidden {
+    display: none;
+}
+
+.modal {
+    background: #fff;
+    border-radius: 12px;
+    width: 100%;
+    max-width: 520px;
+    max-height: 86vh;
+    overflow: auto;
+    padding: 20px 22px;
+}
+
+.modal.wide {
+    max-width: 720px;
+}
+
+.modal h3 {
+    margin: 0 0 14px;
+    font-size: 17px;
+}
+
+.modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+/* 规格选择 */
+.spec-group {
+    margin-bottom: 14px;
+}
+
+.spec-group .spec-title {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 8px;
+}
+
+.spec-options {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.spec-option {
+    padding: 6px 14px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    cursor: pointer;
+    font-size: 13px;
+}
+
+.spec-option.active {
+    background: var(--brown);
+    border-color: var(--brown);
+    color: #fff;
+}
+
+.spec-option .plus {
+    font-size: 11px;
+    opacity: .8;
+}
+
+/* ---------------- 列表 / 表格 ---------------- */
+.panel {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    margin-bottom: 16px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+th, td {
+    text-align: left;
+    padding: 9px 8px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+}
+
+th {
+    color: var(--muted);
+    font-weight: normal;
+    font-size: 12px;
+    background: #faf7f3;
+}
+
+td img {
+    width: 38px;
+    height: 38px;
+    border-radius: 6px;
+    object-fit: cover;
+    vertical-align: middle;
+}
+
+/* ---------------- 状态标签 ---------------- */
+.badge {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 10px;
+    font-size: 12px;
+    background: #eee;
+    color: #555;
+    white-space: nowrap;
+}
+
+.badge.UNPAID {
+    background: #fdf0dc;
+    color: var(--orange);
+}
+
+.badge.PAID {
+    background: #e5f0fb;
+    color: var(--blue);
+}
+
+.badge.MAKING {
+    background: #fdf0dc;
+    color: #b06a10;
+}
+
+.badge.DONE {
+    background: #e6f4ec;
+    color: var(--green);
+}
+
+.badge.CANCELLED {
+    background: #f0ece8;
+    color: var(--muted);
+}
+
+.badge.request {
+    background: #fdecea;
+    color: var(--red);
+}
+
+/* ---------------- 订单卡片 ---------------- */
+.order-card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+}
+
+.order-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.order-no {
+    font-weight: bold;
+    letter-spacing: .3px;
+}
+
+.order-items {
+    margin: 10px 0;
+    padding: 10px 0;
+    border-top: 1px dashed var(--border);
+    border-bottom: 1px dashed var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.order-item-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 13px;
+}
+
+.order-foot {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.order-foot .actions {
+    margin-left: auto;
+    display: flex;
+    gap: 8px;
+}
+
+.pickup-no {
+    font-size: 22px;
+    font-weight: bold;
+    color: var(--brown);
+    letter-spacing: 2px;
+}
+
+/* ---------------- 店员端三列 ---------------- */
+.columns {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.column h4 {
+    margin: 0 0 10px;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.column h4 .count {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0 8px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.mini-order {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 10px;
+}
+
+.mini-order .no {
+    font-size: 18px;
+    font-weight: bold;
+    color: var(--brown);
+}
+
+.mini-order .meta {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.mini-order .items {
+    font-size: 13px;
+    margin: 8px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.mini-order .btn-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+/* ---------------- 分页 ---------------- */
+.pager {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    margin: 18px 0 4px;
+}
+
+.pager button {
+    min-width: 32px;
+    height: 30px;
+    border: 1px solid var(--border);
+    background: #fff;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.pager button.active {
+    background: var(--brown);
+    border-color: var(--brown);
+    color: #fff;
+}
+
+.pager button:disabled {
+    opacity: .4;
+    cursor: not-allowed;
+}
+
+/* ---------------- 登录页 ---------------- */
+.login-wrap {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #4a3227 0%, #6f4e37 55%, #a67c52 100%);
+    padding: 20px;
+}
+
+.login-card {
+    width: 100%;
+    max-width: 400px;
+    background: #fff;
+    border-radius: 14px;
+    padding: 30px 28px 26px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, .28);
+}
+
+.login-card .logo {
+    font-size: 26px;
+    font-weight: bold;
+    text-align: center;
+    color: var(--brown-dark);
+}
+
+.login-card .slogan {
+    text-align: center;
+    color: var(--muted);
+    font-size: 12px;
+    margin: 6px 0 20px;
+}
+
+.login-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 18px;
+}
+
+.login-tabs button {
+    flex: 1;
+    background: none;
+    border: none;
+    padding: 10px 0;
+    font-size: 14px;
+    color: var(--muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+}
+
+.login-tabs button.active {
+    color: var(--brown);
+    border-bottom-color: var(--brown);
+    font-weight: bold;
+}
+
+.hint {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.9;
+    background: #faf7f3;
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-top: 16px;
+}
+
+/* ---------------- 提示条 ---------------- */
+#toast {
+    position: fixed;
+    left: 50%;
+    top: 76px;
+    transform: translateX(-50%);
+    background: rgba(45, 38, 33, .94);
+    color: #fff;
+    padding: 9px 18px;
+    border-radius: 8px;
+    font-size: 13px;
+    z-index: 99;
+    display: none;
+    max-width: 80vw;
+}
+
+#toast.show {
+    display: block;
+}
+
+#toast.error {
+    background: rgba(192, 57, 43, .95);
+}
+
+.empty {
+    text-align: center;
+    color: var(--muted);
+    padding: 40px 0;
+    font-size: 13px;
+}
+
+.timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 13px;
+    margin: 10px 0;
+}
+
+.timeline div {
+    display: flex;
+    gap: 12px;
+}
+
+.timeline .t {
+    color: var(--muted);
+    width: 68px;
+    flex-shrink: 0;
+}
+
+@media (max-width: 720px) {
+    .columns {
+        grid-template-columns: 1fr;
+    }
+
+    .nav {
+        padding: 0 12px;
+        gap: 8px;
+    }
+
+    .page {
+        padding: 14px 12px 120px;
+    }
+}

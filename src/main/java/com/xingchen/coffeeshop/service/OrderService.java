@@ -131,7 +131,6 @@ public class OrderService {
             total = total.add(subtotal);
         }
 
-        // 4. 生成订单主表 + 明细，一起保存
         Order order = new Order();
         order.setOrderNo(generateOrderNo());
         order.setUserId(userId);
@@ -154,7 +153,6 @@ public class OrderService {
         if (!Order.UNPAID.equals(order.getStatus())) {
             throw new BizException("当前订单状态不能支付");
         }
-        // 超过 15 分钟的不允许支付
         if (order.getCreatedAt().plusMinutes(PAY_TIMEOUT_MINUTES).isBefore(LocalDateTime.now())) {
             orderMapper.cancelUnpaid(orderId, LocalDateTime.now());
             throw new BizException("订单已超过 15 分钟未支付，已自动取消");
@@ -230,6 +228,9 @@ public class OrderService {
     public List<Order> listForStaff(String status) {
         if (status == null || status.isEmpty()) {
             status = Order.PAID;
+        }
+        if (!Set.of(Order.PAID, Order.MAKING, Order.DONE).contains(status)) {
+            throw new BizException(403, "店员只能查看待接单、制作中、已完成订单");
         }
         List<Order> list = orderMapper.listByStatus(status);
         list.forEach(o -> o.setItems(orderItemMapper.listByOrderId(o.getId())));

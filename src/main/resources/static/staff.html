@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>店员端 - 咖啡点单系统</title>
+    <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<nav class="nav">
+    <div class="brand">☕ 咖啡点单 <small>店员端</small></div>
+    <div class="tabs">
+        <span class="muted" style="color:#e8ddd3">接单 → 制作 → 完成，页面每 5 秒自动刷新</span>
+    </div>
+    <div class="user">
+        <span id="user-name"></span>
+        <button onclick="refreshAll()">刷新</button>
+        <button onclick="doLogout()">退出</button>
+    </div>
+</nav>
+
+<main class="page">
+    <div class="row" style="margin-bottom:14px">
+        <h2 style="margin:0">取餐队列</h2>
+        <span class="spacer"></span>
+        <span class="muted" id="last-refresh"></span>
+    </div>
+
+    <div class="columns">
+        <section class="column">
+            <h4>待接单 <span class="count" id="count-PAID">0</span></h4>
+            <div id="col-PAID"></div>
+        </section>
+        <section class="column">
+            <h4>制作中 <span class="count" id="count-MAKING">0</span></h4>
+            <div id="col-MAKING"></div>
+        </section>
+        <section class="column">
+            <h4>已完成 <span class="count" id="count-DONE">0</span></h4>
+            <div id="col-DONE"></div>
+        </section>
+    </div>
+</main>
+
+<script src="/js/api.js"></script>
+<script src="/js/staff.js"></script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 - 咖啡点单系统</title>
+    <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div class="login-wrap">
+    <div class="login-card">
+        <div class="logo">☕ 咖啡点单系统</div>
+        <div class="slogan">连锁咖啡 · 到店自提</div>
+
+        <div class="login-tabs">
+            <button id="tab-login" class="active" onclick="switchTab('login')">登录</button>
+            <button id="tab-register" onclick="switchTab('register')">顾客注册</button>
+        </div>
+
+        <!-- 登录表单：三种角色都从这里进，后端根据 role 返回不同的端 -->
+        <div id="form-login">
+            <div class="field">
+                <label>账号</label>
+                <input id="login-username" placeholder="请输入账号" autocomplete="username">
+            </div>
+            <div class="field">
+                <label>密码</label>
+                <input id="login-password" type="password" placeholder="请输入密码" autocomplete="current-password">
+            </div>
+            <button class="btn primary" style="width:100%" id="btn-login">登录</button>
+            <div class="hint">
+                测试账号（密码都是 123456）：<br>
+                管理员 admin　店员 staff1　顾客 customer1
+            </div>
+        </div>
+
+        <!-- 注册表单：只有顾客能自己注册，店员/管理员由管理员在后台创建 -->
+        <div id="form-register" style="display:none">
+            <div class="field">
+                <label>账号（至少 3 位）</label>
+                <input id="reg-username" placeholder="请输入账号">
+            </div>
+            <div class="field">
+                <label>密码（至少 6 位）</label>
+                <input id="reg-password" type="password" placeholder="请输入密码">
+            </div>
+            <div class="field">
+                <label>昵称</label>
+                <input id="reg-nickname" placeholder="别人怎么称呼你">
+            </div>
+            <div class="field">
+                <label>手机号（选填）</label>
+                <input id="reg-phone" placeholder="11 位手机号">
+            </div>
+            <button class="btn primary" style="width:100%" id="btn-register">注册并登录</button>
+        </div>
+    </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/login.js"></script>
+</body>
+</html>

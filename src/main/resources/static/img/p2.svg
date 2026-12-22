@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" width="320" height="200">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6b4a33"/>
+      <stop offset="1" stop-color="#3f2a1c"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="200" fill="url(#bg)"/>
+  <circle cx="252" cy="44" r="46" fill="#ffffff" opacity="0.12"/>
+  <circle cx="58" cy="162" r="34" fill="#ffffff" opacity="0.10"/>
+  <path d="M122 74 h76 l-7 62 a12 12 0 0 1 -12 11 h-38 a12 12 0 0 1 -12 -11 z" fill="#ffffff" opacity="0.95"/>
+  <path d="M128 96 h64 l-5 40 a8 8 0 0 1 -8 7 h-38 a8 8 0 0 1 -8 -7 z" fill="#241610"/>
+  <path d="M128 96 h64 l-2 16 h-60 z" fill="#ffffff" opacity="0.18"/>
+  <rect x="118" y="64" width="84" height="13" rx="6.5" fill="#ffffff" opacity="0.95"/>
+  <ellipse cx="160" cy="100" rx="24" ry="4.5" fill="#ffffff" opacity="0.55"/>
+  <text x="160" y="182" font-size="17" font-weight="bold" fill="#ffffff" text-anchor="middle"
+        font-family="Microsoft YaHei, PingFang SC, sans-serif" opacity="0.92">意式浓缩</text>
+</svg>
