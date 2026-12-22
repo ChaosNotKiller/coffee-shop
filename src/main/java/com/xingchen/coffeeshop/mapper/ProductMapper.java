@@ -18,8 +18,7 @@ public interface ProductMapper {
     @Select("select p.*, c.name as category_name from t_product p "
             + "left join t_category c on c.id = p.category_id where p.id = #{id}")
     Product findById(@Param("id") Long id);
-    //该sql语句使用了ai辅助 因为Java拼接sql语句麻烦
-//不知道为什么if报错 但是能编译能运行 不管
+    //该sql语句使用了ai辅助 Java拼接sql语句麻烦
     @Select("""
             <script>
             select p.*, c.name as category_name
