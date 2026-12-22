@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>咖啡点单系统</title>
+    <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div class="login-wrap">
+    <div class="login-card" style="text-align:center">
+        <div class="logo">☕ 咖啡点单系统</div>
+        <p class="muted">正在跳转...</p>
+    </div>
+</div>
+<script src="/js/api.js"></script>
+<script>
+    // 打开首页时：登录了就按角色进对应的端，没登录去登录页
+    (async () => {
+        try {
+            const me = await API.get('/api/auth/me');
+            location.replace(homeOf(me.role));
+        } catch (e) {
+            location.replace('/login.html');
+        }
+    })();
+</script>
+</body>
+</html>
