@@ -145,7 +145,7 @@ async function saveProduct() {
             await API.post('/api/admin/products', body);
         }
         closeModal('product-modal');
-        toast('保存成功');
+        toast('保存成功，顾客端会在几秒内自动更新');
         loadProducts();
     } catch (e) {
         toast(e.message, true);
@@ -229,7 +229,7 @@ async function saveSpecOption(id) {
     };
     try {
         await API.put('/api/admin/spec-options/' + id, body);
-        toast('规格已保存，顾客端立即生效');
+        toast('规格已保存，顾客端会在几秒内自动更新');
         loadSpecs();
     } catch (e) {
         toast(e.message, true);
