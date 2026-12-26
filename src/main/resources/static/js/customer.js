@@ -16,6 +16,18 @@ let orderStatus = '';
 let cart = [];         // 购物车存在浏览器 localStorage 里，刷新不丢
 let specState = null;  // 当前正在选规格的商品
 
+// 自动刷新相关状态
+let currentView = 'menu';
+let catalogSignature = '';
+let catalogBusy = false;
+let catalogAgain = false;
+let ordersBusy = false;
+let ordersAgain = false;
+let orderSignature = '';
+let detailOrderId = null;
+let detailSignature = '';
+let pollTimer = null;
+
 const STATUS_TABS = [
     ['', '全部'],
     ['UNPAID', '待支付'],
@@ -35,13 +47,10 @@ function cartKey() {
     document.getElementById('user-name').textContent = me.nickname;
 
     loadCart();
-    categories = await API.get('/api/categories');
-    specs = await API.get('/api/specs');
-
     renderCategoryChips();
     renderStatusChips();
     renderCart();
-    await loadProducts();
+    await loadProducts(false);
     await loadOrders();
 
     document.getElementById('btn-search').onclick = doSearch;
@@ -50,7 +59,28 @@ function cartKey() {
             doSearch();
         }
     });
+
+    // 顾客端每 5 秒自动同步订单状态和商品目录（与店员端刷新频率一致）
+    pollTimer = setInterval(() => {
+        if (document.hidden) {
+            return;
+        }
+        refreshCurrentView();
+    }, 5000);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+            refreshCurrentView();
+        }
+    });
 })().catch(e => console.error(e));
+
+function refreshCurrentView() {
+    if (currentView === 'orders') {
+        loadOrders().catch(e => console.error(e));
+    } else {
+        loadProducts(true).catch(e => console.error(e));
+    }
+}
 
 function doSearch() {
     keyword = document.getElementById('search').value.trim();
@@ -59,11 +89,14 @@ function doSearch() {
 }
 
 function switchView(name) {
+    currentView = name;
     document.querySelectorAll('.nav .tab').forEach(t => t.classList.toggle('active', t.dataset.view === name));
     document.getElementById('view-menu').style.display = name === 'menu' ? '' : 'none';
     document.getElementById('view-orders').style.display = name === 'orders' ? '' : 'none';
     if (name === 'orders') {
         loadOrders();
+    } else {
+        loadProducts(true);
     }
 }
 
@@ -83,7 +116,7 @@ function pickCategory(id) {
     loadProducts();
 }
 
-async function loadProducts() {
+function productListUrl() {
     let url = `/api/products?page=${productPage}&size=${PAGE_SIZE}`;
     if (categoryId) {
         url += `&categoryId=${categoryId}`;
@@ -91,9 +124,48 @@ async function loadProducts() {
     if (keyword) {
         url += `&keyword=${encodeURIComponent(keyword)}`;
     }
-    const data = await API.get(url);
-    products = data.list;
+    return url;
+}
 
+async function loadProducts(notify = true) {
+    if (catalogBusy) {
+        catalogAgain = true;
+        return;
+    }
+    catalogBusy = true;
+    try {
+        do {
+            catalogAgain = false;
+            const [cats, sp] = await Promise.all([
+                API.get('/api/categories'),
+                API.get('/api/specs')
+            ]);
+            let data = await API.get(productListUrl());
+            // 商品被删除/下架后当前页可能越界，回到最后一页
+            if (data.list.length === 0 && data.total > 0 && productPage > 1) {
+                productPage = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
+                data = await API.get(productListUrl());
+            }
+            const sig = JSON.stringify({ cats, sp, data });
+            if (sig === catalogSignature) {
+                continue;
+            }
+            catalogSignature = sig;
+            categories = cats;
+            specs = sp;
+            products = data.list;
+
+            renderCategoryChips();
+            renderProductGrid(data);
+            await syncOpenSpecModal();
+            await reconcileCart(notify);
+        } while (catalogAgain);
+    } finally {
+        catalogBusy = false;
+    }
+}
+
+function renderProductGrid(data) {
     const grid = document.getElementById('product-grid');
     grid.innerHTML = products.length === 0
         ? '<div class="empty">没有找到商品，换个关键词试试</div>'
@@ -119,19 +191,63 @@ async function loadProducts() {
 
 // ---------------- 选规格 ----------------
 async function openSpec(productId) {
-    let product = products.find(p => p.id === productId);
-    if (!product) {
-        product = await API.get('/api/products/' + productId);
-    }
-    // 每个规格组默认选中第一个选项
-    const selected = {};
-    specs.forEach(g => {
-        if (g.options.length > 0) {
-            selected[g.id] = g.options[0].id;
+    try {
+        // 实时取最新商品和规格，避免弹窗里用到管理员修改前的价格/选项
+        const [product, freshSpecs] = await Promise.all([
+            API.get('/api/products/' + productId),
+            API.get('/api/specs')
+        ]);
+        if (!product || product.status !== 'ON') {
+            toast('该商品已下架', true);
+            loadProducts();
+            return;
         }
-    });
-    specState = { product, selected, qty: 1 };
-    renderSpecModal();
+        specs = freshSpecs;
+        // 每个规格组默认选中第一个选项
+        const selected = {};
+        specs.forEach(g => {
+            if (g.options.length > 0) {
+                selected[g.id] = g.options[0].id;
+            }
+        });
+        specState = { product, selected, qty: 1 };
+        renderSpecModal();
+    } catch (e) {
+        toast(e.message, true);
+        loadProducts();
+    }
+}
+
+/** 规格弹窗打开时，管理员改了商品/规格就同步弹窗内容 */
+async function syncOpenSpecModal() {
+    if (!specState || document.getElementById('spec-modal').classList.contains('hidden')) {
+        return;
+    }
+    try {
+        const p = await API.get('/api/products/' + specState.product.id);
+        if (!p || p.status !== 'ON') {
+            closeModal('spec-modal');
+            specState = null;
+            toast(`「${p ? p.name : '该商品'}」已下架`, true);
+            return;
+        }
+        specState.product = p;
+        specs.forEach(g => {
+            const exists = g.options.some(o => o.id === specState.selected[g.id]);
+            if (!exists) {
+                if (g.options.length > 0) {
+                    specState.selected[g.id] = g.options[0].id;
+                } else {
+                    delete specState.selected[g.id];
+                }
+            }
+        });
+        renderSpecModal();
+    } catch (e) {
+        closeModal('spec-modal');
+        specState = null;
+        toast('该商品已下架或不存在', true);
+    }
 }
 
 function selectedOption(group) {
@@ -238,6 +354,76 @@ function saveCart() {
     localStorage.setItem(cartKey(), JSON.stringify(cart));
 }
 
+/** 商品/规格变化后，把购物车里的名称、单价、规格文字同步成最新 */
+async function reconcileCart(notify) {
+    if (!cart.length) {
+        return;
+    }
+    const before = JSON.stringify(cart);
+    const ids = [...new Set(cart.map(it => Number(it.productId)))];
+    const productsById = {};
+    await Promise.all(ids.map(async id => {
+        try {
+            productsById[id] = await API.get('/api/products/' + id);
+        } catch (e) {
+            productsById[id] = null;
+        }
+    }));
+
+    const optionById = new Map();
+    specs.forEach(g => g.options.forEach(o => optionById.set(o.id, o)));
+
+    const next = [];
+    let removed = false;
+    for (const it of cart) {
+        const p = productsById[Number(it.productId)];
+        if (!p || p.status !== 'ON') {
+            removed = true;
+            continue;
+        }
+        const optionIds = Array.isArray(it.specOptionIds) ? it.specOptionIds : [];
+        const options = [];
+        let invalid = false;
+        for (const oid of optionIds) {
+            const o = optionById.get(Number(oid));
+            if (!o) {
+                invalid = true;
+                break;
+            }
+            options.push(o);
+        }
+        if (invalid) {
+            removed = true;
+            continue;
+        }
+        let price = Number(p.basePrice || 0);
+        options.forEach(o => {
+            price += Number(o.extraPrice || 0);
+        });
+        next.push({
+            ...it,
+            name: p.name,
+            imageUrl: p.imageUrl,
+            specText: options.map(o => o.label).join(' / '),
+            unitPrice: price
+        });
+    }
+
+    if (JSON.stringify(next) === before) {
+        return;
+    }
+    cart = next;
+    saveCart();
+    renderCart();
+    const cartModal = document.getElementById('cart-modal');
+    if (!cartModal.classList.contains('hidden')) {
+        openCart();
+    }
+    if (notify) {
+        toast(removed ? '部分商品已下架或规格已停用，已从购物车移除' : '购物车中的商品信息已更新');
+    }
+}
+
 function cartTotal() {
     return cart.reduce((sum, it) => sum + Number(it.unitPrice) * it.quantity, 0);
 }
@@ -282,6 +468,8 @@ function cartRemove(index) {
 }
 
 function openCart() {
+    const remarkInput = document.getElementById('order-remark');
+    const remarkValue = remarkInput ? remarkInput.value : '';
     const html = `
         <h3>购物车</h3>
         ${cart.length === 0 ? '<div class="empty">购物车还是空的，先去挑几杯吧</div>' : cart.map((it, i) => `
@@ -308,6 +496,9 @@ function openCart() {
             <button class="btn primary" onclick="submitOrder()" ${cart.length === 0 ? 'disabled' : ''}>提交订单</button>
         </div>`;
     document.getElementById('cart-body').innerHTML = html;
+    if (remarkValue) {
+        document.getElementById('order-remark').value = remarkValue;
+    }
     openModal('cart-modal');
 }
 
@@ -400,19 +591,46 @@ function pickStatus(status) {
 }
 
 async function loadOrders() {
-    let url = `/api/orders?page=${orderPage}&size=5`;
-    if (orderStatus) {
-        url += `&status=${orderStatus}`;
+    if (ordersBusy) {
+        ordersAgain = true;
+        return;
     }
-    const data = await API.get(url);
-    const box = document.getElementById('order-list');
-    box.innerHTML = data.list.length === 0
-        ? '<div class="empty">还没有订单，去点一杯吧</div>'
-        : data.list.map(orderCard).join('');
-    renderPager(document.getElementById('order-pager'), data.total, orderPage, 5, (p) => {
-        orderPage = p;
-        loadOrders();
-    });
+    ordersBusy = true;
+    try {
+        do {
+            ordersAgain = false;
+            let url = `/api/orders?page=${orderPage}&size=5`;
+            if (orderStatus) {
+                url += `&status=${orderStatus}`;
+            }
+            const data = await API.get(url);
+            const sig = JSON.stringify(data);
+            if (sig !== orderSignature) {
+                orderSignature = sig;
+                const box = document.getElementById('order-list');
+                box.innerHTML = data.list.length === 0
+                    ? '<div class="empty">还没有订单，去点一杯吧</div>'
+                    : data.list.map(orderCard).join('');
+                renderPager(document.getElementById('order-pager'), data.total, orderPage, 5, (p) => {
+                    orderPage = p;
+                    loadOrders();
+                });
+            }
+
+            // 订单详情弹窗开着时也同步状态和时间节点
+            if (detailOrderId != null && !document.getElementById('detail-modal').classList.contains('hidden')) {
+                const order = await API.get('/api/orders/' + detailOrderId);
+                const detailSig = JSON.stringify(order);
+                if (detailSig !== detailSignature) {
+                    detailSignature = detailSig;
+                    document.getElementById('detail-body').innerHTML = orderDetailHtml(order) +
+                        `<div class="modal-footer"><button class="btn" onclick="closeModal('detail-modal')">关闭</button></div>`;
+                }
+            }
+        } while (ordersAgain);
+    } finally {
+        ordersBusy = false;
+    }
 }
 
 function orderCard(o) {
@@ -486,6 +704,8 @@ async function applyCancel(orderId) {
 
 async function showDetail(orderId) {
     const order = await API.get('/api/orders/' + orderId);
+    detailOrderId = orderId;
+    detailSignature = JSON.stringify(order);
     document.getElementById('detail-body').innerHTML = orderDetailHtml(order) +
         `<div class="modal-footer"><button class="btn" onclick="closeModal('detail-modal')">关闭</button></div>`;
     openModal('detail-modal');
