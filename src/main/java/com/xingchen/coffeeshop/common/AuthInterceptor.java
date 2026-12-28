@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Objects;
 
 @Component
 public class AuthInterceptor implements HandlerInterceptor {
@@ -39,6 +40,18 @@ public class AuthInterceptor implements HandlerInterceptor {
         if (dbUser == null) {
             session.invalidate();
             writeJson(response, 401, "账号不存在或已被删除，请重新登录");
+            return false;
+        }
+        //逻辑删除
+        if (!Objects.equals(dbUser.getEnabled(), 1)) {
+            session.invalidate();
+            writeJson(response, 401, "账号已停用，请联系管理员");
+            return false;
+        }
+        // 即使停用期间没有访问过，重新启用也不能让旧会话恢复。
+        if (dbUser.getSessionVersion() != user.getSessionVersion()) {
+            session.invalidate();
+            writeJson(response, 401, "账号状态已变更，请重新登录");
             return false;
         }
         if (!dbUser.getRole().equals(user.getRole())) {

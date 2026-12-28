@@ -73,9 +73,12 @@ public interface ProductMapper {
             + "image_url = #{imageUrl}, base_price = #{basePrice}, sort = #{sort} where id = #{id}")
     int update(Product product);
 
-//    上下架
+    //    上下架
     @Update("update t_product set status = #{status} where id = #{id}")
     int updateStatus(@Param("id") Long id, @Param("status") String status);
+
+    @Select("select exists(select 1 from t_order_item where product_id = #{id})")
+    boolean hasOrderItem(@Param("id") Long id);
 
     @Delete("delete from t_product where id = #{id}")
     int deleteById(@Param("id") Long id);

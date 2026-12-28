@@ -1,5 +1,5 @@
 /* ============================================================
-   管理端逻辑：商品管理、规格管理、员工账号、订单管理
+   管理端逻辑：商品管理、规格管理、账号管理、订单管理
    ============================================================ */
 let me = null;
 let categories = [];
@@ -164,7 +164,7 @@ async function toggleStatus(id, current) {
 }
 
 async function deleteProduct(id) {
-    if (!confirm('删除后不可恢复，确定删除这个商品吗？')) {
+    if (!confirm('有订单记录的商品请下架。未被引用的商品删除后不可恢复，确定删除吗？')) {
         return;
     }
     try {
@@ -252,7 +252,7 @@ async function addSpecOption(groupId) {
     }
 }
 
-// ==================== 员工账号 ====================
+// ==================== 账号管理 ====================
 function searchUsers() {
     userPage = 1;
     loadUsers();
@@ -276,6 +276,19 @@ async function loadUsers() {
         return `<span class="badge ${cls}">${ROLE_TEXT[r] || r}</span>`;
     };
 
+    function userActions(u) {
+        if (u.id === me.id) {
+            return '<span class="muted">当前登录账号</span>';
+        }
+        return `
+            <button class="btn sm" onclick="openUserForm(${u.id})">编辑</button>
+            <button class="btn sm" onclick="resetPassword(${u.id})">重置密码</button>
+            <button class="btn sm ${u.enabled ? 'danger' : ''}"
+                    onclick="changeUserEnabled(${u.id}, ${u.enabled ? 0 : 1})">
+                ${u.enabled ? '停用' : '启用'}
+            </button>`;
+    }
+
     document.getElementById('user-rows').innerHTML = data.list.map(u => `
         <tr>
             <td>${u.id}</td>
@@ -283,13 +296,10 @@ async function loadUsers() {
             <td>${esc(u.nickname)}</td>
             <td>${esc(u.phone || '-')}</td>
             <td>${roleBadge(u.role)}</td>
+            <td><span class="badge ${u.enabled ? 'DONE' : 'CANCELLED'}">${u.enabled ? '启用' : '停用'}</span></td>
             <td>${fmtTime(u.createdAt)}</td>
-            <td>
-                <button class="btn sm" onclick="openUserForm(${u.id})">编辑</button>
-                <button class="btn sm" onclick="resetPassword(${u.id})">重置密码</button>
-                <button class="btn sm danger" onclick="deleteUser(${u.id})">删除</button>
-            </td>
-        </tr>`).join('') || '<tr><td colspan="7" class="empty">没有账号</td></tr>';
+            <td>${userActions(u)}</td>
+        </tr>`).join('') || '<tr><td colspan="8" class="empty">没有账号</td></tr>';
 
     renderPager(document.getElementById('user-pager'), data.total, userPage, USER_SIZE, (p) => {
         userPage = p;
@@ -366,14 +376,17 @@ async function resetPassword(id) {
     }
 }
 
-async function deleteUser(id) {
-    if (!confirm('确定删除这个账号吗？')) {
+async function changeUserEnabled(id, enabled) {
+    const message = enabled
+        ? '启用后该账号可以重新登录，确定启用吗？'
+        : '有历史订单只能停用不能删。停用会使原登录失效，保留账号和全部订单。确定停用吗？';
+    if (!confirm(message)) {
         return;
     }
     try {
-        await API.del('/api/admin/users/' + id);
-        toast('已删除');
-        loadUsers();
+        await API.put(`/api/admin/users/${id}/enabled`, { enabled });
+        toast(enabled ? '账号已启用' : '账号已停用');
+        await loadUsers();
     } catch (e) {
         toast(e.message, true);
     }

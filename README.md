@@ -101,19 +101,44 @@ mysql -uroot -p --default-character-set=utf8mb4 < src/main/resources/sql/02-data
 
 `01-schema.sql` 和 `02-data.sql` 只需首次初始化执行。如果库中已有表，重复执行会报表已存在。
 
-### 3. 修改数据库连接
+### 3. 配置数据库连接
 
-打开 `src/main/resources/application.yml`，把数据库账号密码改为自己本机的 MySQL 配置：
+`application.yml` 中的账号密码使用 Spring Boot 占位符：
 
 ```yaml
 spring:
   datasource:
     url: jdbc:mysql://localhost:3306/coffee_shop?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
-    username: root
-    password: 你的数据库密码
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
 ```
 
-当前项目默认配置为 `localhost:3306`、用户名 `root`、密码 `12345678`，请按本机实际情况修改。
+`${变量名:默认值}` 表示优先读取同名环境变量，读不到才用冒号后的默认值。用户名默认 `root`（MySQL 通用账号，不算敏感信息）；密码没有默认值，必须通过下面的方式之一注入，避免写死在配置文件里泄露。
+
+**方式一：IDEA 运行配置（推荐）**
+
+1. 打开 `Run/Debug Configurations`，选中 `CoffeeShopApplication`；
+2. 点击「修改选项(M)」→ 勾选「环境变量」（Environment variables）；
+3. 在新增的环境变量框中填写 `DB_PASSWORD=你的MySQL密码`，如有需要可同时填 `DB_USERNAME`；
+4. 保存后重新启动应用。
+
+**方式二：PowerShell 环境变量**
+
+```powershell
+$env:DB_USERNAME = "root"
+$env:DB_PASSWORD = "你的MySQL密码"
+mvn spring-boot:run
+```
+
+仅对当前终端会话生效。
+
+**方式三：启动参数直接覆盖**
+
+```bash
+java -jar target/coffee-shop-0.0.1-SNAPSHOT.jar --spring.datasource.password=你的MySQL密码
+```
+
+如果本机 MySQL 的连接地址、端口或库名不同，也需要同步修改上面 `url` 中的 `localhost:3306/coffee_shop` 部分。
 
 ### 4. 启动项目
 

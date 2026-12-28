@@ -12,7 +12,7 @@
     <div class="tabs">
         <button class="tab active" data-view="products" onclick="switchView('products')">商品管理</button>
         <button class="tab" data-view="specs" onclick="switchView('specs')">规格管理</button>
-        <button class="tab" data-view="users" onclick="switchView('users')">员工账号</button>
+        <button class="tab" data-view="users" onclick="switchView('users')">账号管理</button>
         <button class="tab" data-view="orders" onclick="switchView('orders')">订单管理</button>
     </div>
     <div class="user">
@@ -67,7 +67,7 @@
         <div id="spec-groups"></div>
     </section>
 
-    <!-- 员工账号 -->
+    <!-- 账号管理 -->
     <section id="view-users" style="display:none">
         <div class="panel">
             <div class="row">
@@ -82,6 +82,7 @@
                 <span class="spacer"></span>
                 <button class="btn primary" onclick="openUserForm()">+ 新增账号</button>
             </div>
+            <p class="muted">停用账号会保留历史订单和顾客信息。重新启用后需要重新登录。</p>
         </div>
         <div class="panel">
             <table>
@@ -92,6 +93,7 @@
                     <th>昵称</th>
                     <th>电话</th>
                     <th>角色</th>
+                    <th>状态</th>
                     <th>创建时间</th>
                     <th style="width:230px">操作</th>
                 </tr>
@@ -178,7 +180,7 @@
     </div>
 </div>
 
-<!-- 员工新增/编辑弹窗 -->
+<!-- 账号新增/编辑弹窗 -->
 <div class="mask hidden" id="user-modal">
     <div class="modal">
         <h3 id="user-modal-title">新增账号</h3>

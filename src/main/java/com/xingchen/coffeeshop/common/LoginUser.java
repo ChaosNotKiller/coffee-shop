@@ -1,5 +1,7 @@
 package com.xingchen.coffeeshop.common;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 public class LoginUser {
 
     //已登录的用户信息
@@ -8,6 +10,7 @@ public class LoginUser {
     private String nickname;
     private String phone;
     private String role;//staff admin customer
+    private int sessionVersion;
 
     public LoginUser() {
     }
@@ -18,6 +21,15 @@ public class LoginUser {
         this.nickname = nickname;
         this.phone = phone;
         this.role = role;
+    }
+
+    @JsonIgnore
+    public int getSessionVersion() {
+        return sessionVersion;
+    }
+
+    public void setSessionVersion(int sessionVersion) {
+        this.sessionVersion = sessionVersion;
     }
 
     public Long getId() {

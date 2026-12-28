@@ -23,7 +23,7 @@ public class AuthService {
 
 
     public LoginUser login(String username, String password) {
-        //username.trim().isEmpty()判断是否为空白字符串
+        //判断是否为空白字符串
         if (username == null || username.trim().isEmpty()
                 || password == null || password.isEmpty()) {
             throw new BizException("请输入账号和密码");
@@ -32,7 +32,14 @@ public class AuthService {
         if (user == null || !PasswordUtil.matches(password, user.getPassword())) {
             throw new BizException("账号或密码错误");
         }
-        return new LoginUser(user.getId(), user.getUsername(), user.getNickname(), user.getPhone(), user.getRole());
+        //逻辑删除
+        if (user.getEnabled() == null || user.getEnabled() != 1) {
+            throw new BizException("账号已停用，请联系管理员");
+        }
+        LoginUser loginUser = new LoginUser(user.getId(), user.getUsername(), user.getNickname(),
+                user.getPhone(), user.getRole());
+        loginUser.setSessionVersion(user.getSessionVersion());
+        return loginUser;
     }
 
     public void register(RegisterRequest req) {
@@ -94,36 +101,40 @@ public class AuthService {
         userMapper.insert(form);
     }
 
-    public void updateStaff(User form) {
-        if (form.getId() == null) {
-            throw new BizException("缺少用户 id");
-        }
-        if (userMapper.findById(form.getId()) == null) {
-            throw new BizException("用户不存在");
-        }
+    public void updateStaff(User form, Long currentUserId) {
+        checkManagedUser(form.getId(), currentUserId);
         checkAccountForm(form, false);
         form.setNickname(form.getNickname().trim());
         userMapper.updateByAdmin(form);
     }
 
-    public void resetPassword(Long id, String password) {
+    public void resetPassword(Long id, String password, Long currentUserId) {
+        checkManagedUser(id, currentUserId);
         if (isBlank(password) || password.length() < 6) {
             throw new BizException("密码至少 6 位");
-        }
-        if (userMapper.findById(id) == null) {
-            throw new BizException("用户不存在");
         }
         userMapper.updatePassword(id, PasswordUtil.encode(password));
     }
 
-    public void deleteStaff(Long id, Long currentUserId) {
-        if (id.equals(currentUserId)) {
-            throw new BizException("不能删除当前登录的账号");
+    public void changeEnabled(Long id, Integer enabled, Long currentUserId) {
+        checkManagedUser(id, currentUserId);
+        if (enabled == null || (enabled != 0 && enabled != 1)) {
+            throw new BizException("账号状态只能是 0（停用）或 1（启用）");
         }
-        if (userMapper.findById(id) == null) {
+        userMapper.updateEnabled(id, enabled);
+    }
+
+    private void checkManagedUser(Long id, Long currentUserId) {
+        if (id == null) {
+            throw new BizException("缺少用户 id");
+        }
+        if (id.equals(currentUserId)) {
+            throw new BizException("不能操作当前登录的账号");
+        }
+        User user = userMapper.findById(id);
+        if (user == null) {
             throw new BizException("用户不存在");
         }
-        userMapper.deleteById(id);
     }
 
     private void checkAccountForm(User form, boolean needPassword) {

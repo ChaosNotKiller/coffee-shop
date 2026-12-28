@@ -15,6 +15,7 @@ public interface UserMapper {
     @Select("SELECT * FROM t_user WHERE id = #{id}")
     User findById(Long id);
 
+    // 逻辑启用删除
     @Insert("INSERT INTO t_user (username, password, nickname, phone, role, created_at) "
             + "VALUES (#{username}, #{password}, #{nickname}, #{phone}, #{role}, #{createdAt})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
@@ -29,10 +30,12 @@ public interface UserMapper {
     @Update("UPDATE t_user SET password = #{password} WHERE id = #{id}")
     int updatePassword(@Param("id") Long id, @Param("password") String password);
 
-    @Delete("DELETE FROM t_user WHERE id = #{id}")
-    int deleteById(Long id);
+    // 切换状态之前的所有会话失效
+    @Update("UPDATE t_user SET enabled = #{enabled}, session_version = session_version + 1 "
+            + "WHERE id = #{id} AND enabled != #{enabled}")
+    int updateEnabled(@Param("id") Long id, @Param("enabled") int enabled);
 
-//分页查询
+    //分页查询
     @Select("""
             <script>
             select * from t_user

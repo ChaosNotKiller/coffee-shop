@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.SessionAttribute;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -104,7 +105,8 @@ public class AdminController {
         return Result.ok();
     }
 
-    //员工账号管理
+    //账号管理
+
 
     @GetMapping("/users")
     public Result<PageResult<User>> users(
@@ -123,23 +125,33 @@ public class AdminController {
     }
 
     @PutMapping("/users/{id}")
-    public Result<Void> updateUser(@PathVariable Long id, @RequestBody User form) {
+    public Result<Void> updateUser(@PathVariable Long id, @RequestBody User form,
+                                   @SessionAttribute(WebConfig.SESSION_KEY) LoginUser current) {
         form.setId(id);
-        authService.updateStaff(form);
+        authService.updateStaff(form, current.getId());
         return Result.ok();
     }
-
 
     @PutMapping("/users/{id}/password")
-    public Result<Void> resetPassword(@PathVariable Long id, @RequestBody Map<String, String> body) {
-        authService.resetPassword(id, body.get("password"));
+    public Result<Void> resetPassword(@PathVariable Long id, @RequestBody Map<String, String> body,
+                                      @SessionAttribute(WebConfig.SESSION_KEY) LoginUser current) {
+        authService.resetPassword(id, body.get("password"), current.getId());
         return Result.ok();
     }
 
+    @PutMapping("/users/{id}/enabled")
+    public Result<Void> changeEnabled(@PathVariable Long id, @RequestBody Map<String, Object> body,
+                                      @SessionAttribute(WebConfig.SESSION_KEY) LoginUser current) {
+        Integer enabled = body.get("enabled") instanceof Integer value ? value : null;
+        authService.changeEnabled(id, enabled, current.getId());
+        return Result.ok();
+    }
+
+    // 账号停用，保留订单归属
     @DeleteMapping("/users/{id}")
-    public Result<Void> deleteUser(@PathVariable Long id, HttpServletRequest request) {
-        LoginUser current = (LoginUser) request.getSession(false).getAttribute(WebConfig.SESSION_KEY);
-        authService.deleteStaff(id, current.getId());
+    public Result<Void> deleteUser(@PathVariable Long id,
+                                   @SessionAttribute(WebConfig.SESSION_KEY) LoginUser current) {
+        authService.changeEnabled(id, 0, current.getId());
         return Result.ok();
     }
 

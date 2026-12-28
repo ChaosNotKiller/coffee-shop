@@ -9,6 +9,7 @@ import com.xingchen.coffeeshop.entity.SpecOption;
 import com.xingchen.coffeeshop.mapper.CategoryMapper;
 import com.xingchen.coffeeshop.mapper.ProductMapper;
 import com.xingchen.coffeeshop.mapper.SpecMapper;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -147,8 +148,17 @@ public class CatalogService {
     }
 
     public void deleteProduct(Long id) {
-        if (productMapper.deleteById(id) == 0) {
-            throw new BizException("商品不存在");
+        String message = "该商品已有订单记录，请使用下架 OFF 而不是删除";
+        if (productMapper.hasOrderItem(id)) {
+            throw new BizException(message);
+        }
+        try {
+            if (productMapper.deleteById(id) == 0) {
+                throw new BizException("商品不存在");
+            }
+        } catch (DataIntegrityViolationException e) {
+            // 检查和删除之间可能刚好有人下单，外键仍能拦住删除。
+            throw new BizException(message);
         }
     }
 

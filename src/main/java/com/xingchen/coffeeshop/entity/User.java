@@ -1,5 +1,6 @@
 package com.xingchen.coffeeshop.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.LocalDateTime;
 
@@ -12,6 +13,26 @@ public class User {
      private String phone;
      private String role;
      private LocalDateTime createdAt;
+     private Integer enabled;
+     private int sessionVersion;
+
+
+    @JsonIgnore
+    public int getSessionVersion() {
+        return sessionVersion;
+    }
+
+    public void setSessionVersion(int sessionVersion) {
+        this.sessionVersion = sessionVersion;
+    }
+
+    public Integer getEnabled() {
+        return enabled;
+    }
+
+    public void setEnabled(Integer enabled) {
+        this.enabled = enabled;
+    }
 
     public LocalDateTime getCreatedAt() {
         return createdAt;
