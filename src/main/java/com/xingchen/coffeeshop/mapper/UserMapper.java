@@ -15,11 +15,17 @@ public interface UserMapper {
     @Select("SELECT * FROM t_user WHERE id = #{id}")
     User findById(Long id);
 
-    // 逻辑启用删除
-    @Insert("INSERT INTO t_user (username, password, nickname, phone, role, created_at) "
-            + "VALUES (#{username}, #{password}, #{nickname}, #{phone}, #{role}, #{createdAt})")
+    // 新账号由后端明确写入启用状态和初始会话版本，忽略前端传入的状态。
+    @Insert("INSERT INTO t_user (username, password, nickname, phone, role, enabled, session_version, created_at) "
+            + "VALUES (#{username}, #{password}, #{nickname}, #{phone}, #{role}, #{enabled}, #{sessionVersion}, #{createdAt})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(User user);
+
+    @Select("SELECT COUNT(*) FROM t_order WHERE user_id = #{id}")
+    long countOrders(@Param("id") Long id);
+
+    @Delete("DELETE FROM t_user WHERE id = #{id}")
+    int deleteById(@Param("id") Long id);
 
     @Update("UPDATE t_user SET nickname = #{nickname}, phone = #{phone} WHERE id = #{id}")
     int updateProfile(User user);

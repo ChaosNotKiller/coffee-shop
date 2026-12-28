@@ -4,6 +4,7 @@ import com.xingchen.coffeeshop.common.LoginUser;
 import com.xingchen.coffeeshop.common.PasswordUtil;
 import com.xingchen.coffeeshop.mapper.UserMapper;
 import org.springframework.stereotype.Service;
+import org.springframework.dao.DataIntegrityViolationException;
 import com.xingchen.coffeeshop.entity.User;
 import com.xingchen.coffeeshop.common.BizException;
 import com.xingchen.coffeeshop.dto.RegisterRequest;
@@ -62,6 +63,8 @@ public class AuthService {
         user.setNickname(req.getNickname().trim());
         user.setPhone(req.getPhone());
         user.setRole("CUSTOMER");
+        user.setEnabled(1);
+        user.setSessionVersion(0);
         user.setCreatedAt(LocalDateTime.now());
         userMapper.insert(user);
     }
@@ -97,6 +100,8 @@ public class AuthService {
         }
         form.setUsername(form.getUsername().trim());
         form.setPassword(PasswordUtil.encode(form.getPassword()));
+        form.setEnabled(1);
+        form.setSessionVersion(0);
         form.setCreatedAt(LocalDateTime.now());
         userMapper.insert(form);
     }
@@ -122,6 +127,24 @@ public class AuthService {
             throw new BizException("账号状态只能是 0（停用）或 1（启用）");
         }
         userMapper.updateEnabled(id, enabled);
+    }
+
+    public String deleteOrDisable(Long id, Long currentUserId) {
+        checkManagedUser(id, currentUserId);
+        if (userMapper.countOrders(id) > 0) {
+            userMapper.updateEnabled(id, 0);
+            return "该账号已有订单，已停用并保留历史订单";
+        }
+        try {
+            if (userMapper.deleteById(id) == 0) {
+                throw new BizException("账号不存在或已被删除");
+            }
+            return "账号已删除";
+            // 有订单的话 外键会阻止删除 改为停用
+        } catch (DataIntegrityViolationException e) {
+            userMapper.updateEnabled(id, 0);
+            return "该账号已有订单，已停用并保留历史订单";
+        }
     }
 
     private void checkManagedUser(Long id, Long currentUserId) {

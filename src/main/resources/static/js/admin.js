@@ -286,7 +286,8 @@ async function loadUsers() {
             <button class="btn sm ${u.enabled ? 'danger' : ''}"
                     onclick="changeUserEnabled(${u.id}, ${u.enabled ? 0 : 1})">
                 ${u.enabled ? '停用' : '启用'}
-            </button>`;
+            </button>
+            <button class="btn sm danger" onclick="deleteUser(${u.id})">删除</button>`;
     }
 
     document.getElementById('user-rows').innerHTML = data.list.map(u => `
@@ -358,6 +359,19 @@ async function saveUser() {
         closeModal('user-modal');
         toast('保存成功');
         loadUsers();
+    } catch (e) {
+        toast(e.message, true);
+    }
+}
+
+async function deleteUser(id) {
+    if (!confirm('有订单的账号只会停用并保留历史订单；没有订单的账号将被永久删除。确定继续吗？')) {
+        return;
+    }
+    try {
+        const message = await API.del('/api/admin/users/' + id);
+        toast(message || '操作成功');
+        await loadUsers();
     } catch (e) {
         toast(e.message, true);
     }

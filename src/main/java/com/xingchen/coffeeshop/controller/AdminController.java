@@ -147,12 +147,11 @@ public class AdminController {
         return Result.ok();
     }
 
-    // 账号停用，保留订单归属
+    // 有订单的账号只停用 没订单账号删除
     @DeleteMapping("/users/{id}")
-    public Result<Void> deleteUser(@PathVariable Long id,
-                                   @SessionAttribute(WebConfig.SESSION_KEY) LoginUser current) {
-        authService.changeEnabled(id, 0, current.getId());
-        return Result.ok();
+    public Result<String> deleteUser(@PathVariable Long id,
+                                     @SessionAttribute(WebConfig.SESSION_KEY) LoginUser current) {
+        return Result.ok(authService.deleteOrDisable(id, current.getId()));
     }
 
     //订单管理
