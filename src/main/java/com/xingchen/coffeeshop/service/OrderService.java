@@ -12,11 +12,15 @@ import com.xingchen.coffeeshop.mapper.OrderItemMapper;
 import com.xingchen.coffeeshop.mapper.OrderMapper;
 import com.xingchen.coffeeshop.mapper.ProductMapper;
 import com.xingchen.coffeeshop.mapper.SpecMapper;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -33,24 +37,52 @@ import java.util.stream.Collectors;
 public class OrderService {
 
     public static final int PAY_TIMEOUT_MINUTES = 15;
+    private static final int MAX_ORDER_NO_RETRIES = 3;
+    private static final DateTimeFormatter ORDER_TIME = DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSS");
 
     private final OrderMapper orderMapper;
     private final OrderItemMapper orderItemMapper;
     private final ProductMapper productMapper;
     private final SpecMapper specMapper;
+    private final TransactionTemplate orderTransaction;
 
     public OrderService(OrderMapper orderMapper,
                         OrderItemMapper orderItemMapper,
                         ProductMapper productMapper,
-                        SpecMapper specMapper) {
+                        SpecMapper specMapper,
+                        PlatformTransactionManager transactionManager) {
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
         this.productMapper = productMapper;
         this.specMapper = specMapper;
+        // TransactionTemplate事务
+        this.orderTransaction = new TransactionTemplate(transactionManager);
+        this.orderTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
-    @Transactional
     public Order createOrder(Long userId, OrderCreateRequest req) {
+        for (int retry = 0; retry <= MAX_ORDER_NO_RETRIES; retry++) {
+            try {
+                return orderTransaction.execute(status -> createOrderOnce(userId, req));
+            } catch (DuplicateKeyException e) {
+                // execute抛出异常事务回滚
+                if (!isOrderNoConflict(e)) {
+                    throw e;
+                }
+            }
+        }
+        throw new BizException(409, "订单号生成冲突，请重新提交订单");
+    }
+
+    private boolean isOrderNoConflict(DuplicateKeyException e) {
+        if (!(e.getMostSpecificCause() instanceof SQLException sql) || sql.getErrorCode() != 1062) {
+            return false;
+        }
+        String message = sql.getMessage();
+        return message != null && message.matches("(?is).*for key '(?:t_order[.])?(?:uk_order_no|order_no)'");
+    }
+
+    private Order createOrderOnce(Long userId, OrderCreateRequest req) {
         if (req.getItems() == null || req.getItems().isEmpty()) {
             throw new BizException("购物车是空的");
         }
@@ -138,12 +170,16 @@ public class OrderService {
         order.setTotalAmount(total);
         order.setRemark(req.getRemark());
         order.setCreatedAt(LocalDateTime.now());
-        orderMapper.insert(order);
+        if (orderMapper.insert(order) != 1 || order.getId() == null) {
+            throw new BizException("订单保存失败，请重试");
+        }
 
         for (OrderItem item : items) {
             item.setOrderId(order.getId());
         }
-        orderItemMapper.batchInsert(items);
+        if (orderItemMapper.batchInsert(items) != items.size()) {
+            throw new BizException("订单明细保存不完整，请重试");
+        }
         order.setItems(items);
         return order;
     }
@@ -280,7 +316,8 @@ public class OrderService {
     }
 
     private String generateOrderNo() {
-        String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
-        return "C" + time + String.format("%03d", ThreadLocalRandom.current().nextInt(1000));
+        // C + 17 位毫秒时间 + 9 位随机数，共 27 个字符。
+        int suffix = ThreadLocalRandom.current().nextInt(100_000_000, 1_000_000_000);
+        return "C" + LocalDateTime.now().format(ORDER_TIME) + suffix;
     }
 }

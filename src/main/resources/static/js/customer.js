@@ -14,6 +14,7 @@ let orderPage = 1;
 let orderStatus = '';
 
 let cart = [];         // 购物车存在浏览器 localStorage 里，刷新不丢
+let submitting = false;
 let specState = null;  // 当前正在选规格的商品
 
 // 自动刷新相关状态
@@ -493,17 +494,30 @@ function openCart() {
         </div>
         <div class="modal-footer">
             <button class="btn" onclick="closeModal('cart-modal')">继续点单</button>
-            <button class="btn primary" onclick="submitOrder()" ${cart.length === 0 ? 'disabled' : ''}>提交订单</button>
+            <button class="btn primary" id="btn-submit-order" onclick="submitOrder()">提交订单</button>
         </div>`;
     document.getElementById('cart-body').innerHTML = html;
     if (remarkValue) {
         document.getElementById('order-remark').value = remarkValue;
     }
+    updateSubmitButton();
     openModal('cart-modal');
+}
+
+// 自动刷新或重新打开购物车时，按钮会被重新创建。
+function updateSubmitButton() {
+    const button = document.getElementById('btn-submit-order');
+    if (button) {
+        button.disabled = submitting || !cart.length;
+        button.textContent = submitting ? '提交中…' : '提交订单';
+    }
 }
 
 // ---------------- 下单 + 模拟支付 ----------------
 async function submitOrder() {
+    if (submitting) {
+        return;
+    }
     if (!cart.length) {
         toast('购物车是空的', true);
         return;
@@ -518,7 +532,9 @@ async function submitOrder() {
             specOptionIds: it.specOptionIds
         }))
     };
+    submitting = true;
     try {
+        updateSubmitButton();
         const order = await API.post('/api/orders', body);
         cart = [];
         saveCart();
@@ -527,6 +543,9 @@ async function submitOrder() {
         showPay(order);
     } catch (e) {
         toast(e.message, true);
+    } finally {
+        submitting = false;
+        updateSubmitButton();
     }
 }
 

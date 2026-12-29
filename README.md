@@ -57,6 +57,8 @@
 coffee-shop
 ├── pom.xml
 ├── README.md
+├── start.bat                               Windows 启动脚本
+├── start.sh                                Linux/macOS 启动脚本
 └── src
     ├── main
     │   ├── java/com/xingchen/coffeeshop
@@ -103,28 +105,74 @@ mysql -uroot -p --default-character-set=utf8mb4 < src/main/resources/sql/02-data
 
 ### 3. 配置数据库连接
 
-`application.yml` 中的账号密码使用 Spring Boot 占位符：
+`application.yml` 中的数据库连接使用 Spring Boot 占位符，主机、端口、用户名、密码都可以通过环境变量覆盖：
 
 ```yaml
 spring:
   datasource:
-    url: jdbc:mysql://localhost:3306/coffee_shop?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/coffee_shop?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
     username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD:}
+    password: ${DB_PASSWORD:12345678}
 ```
 
-`${变量名:默认值}` 表示优先读取同名环境变量，读不到才用冒号后的默认值。用户名默认 `root`（MySQL 通用账号，不算敏感信息）；密码没有默认值，必须通过下面的方式之一注入，避免写死在配置文件里泄露。
+`${变量名:默认值}` 表示优先读取同名环境变量，读不到才用冒号后的默认值。可用变量如下：
 
-**方式一：IDEA 运行配置（推荐）**
+| 环境变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `DB_HOST` | `localhost` | MySQL 主机地址 |
+| `DB_PORT` | `3306` | MySQL 端口 |
+| `DB_USERNAME` | `root` | MySQL 用户名 |
+| `DB_PASSWORD` | `12345678` | MySQL 密码 |
+
+默认值只是方便本机开发，部署到其他机器时建议通过环境变量或启动参数覆盖，不要把真实密码写进仓库。
+
+**方式一：使用启动脚本（推荐）**
+
+项目根目录提供 Windows 和 Linux/macOS 两个启动脚本：
+
+```bat
+start.bat
+```
+
+```bash
+chmod +x start.sh
+./start.sh
+```
+
+脚本会先读取环境变量（未设置时使用上表默认值），再在 `target` 下查找 `coffee-shop-*.jar` 直接启动，存在多个版本时选择修改时间最新的那个；找不到可执行 jar 时会尝试执行 `mvn -DskipTests package` 重新打包，如果本机没有安装 Maven 则会提示先用 IDEA 的 Maven 面板执行 `package`。注意脚本不会自动检测源码是否改动，改完代码后请先在 IDEA 里重新打包（或命令行执行 `mvn clean package`），再运行脚本。连接信息不同时，先设置环境变量再运行：
+
+```powershell
+# PowerShell 示例
+$env:DB_HOST = "192.168.1.10"
+$env:DB_PORT = "3306"
+$env:DB_USERNAME = "root"
+$env:DB_PASSWORD = "你的MySQL密码"
+.\start.bat
+```
+
+```bash
+# Linux/macOS 示例
+DB_HOST=192.168.1.10 DB_PORT=3306 DB_USERNAME=root DB_PASSWORD=你的MySQL密码 ./start.sh
+```
+
+脚本后面的参数会原样传给 `java -jar`，例如临时用启动参数覆盖全部连接信息：
+
+```bat
+start.bat --spring.datasource.url="jdbc:mysql://192.168.1.10:3306/coffee_shop?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true" --spring.datasource.username=root --spring.datasource.password=你的MySQL密码
+```
+
+**方式二：IDEA 运行配置**
 
 1. 打开 `Run/Debug Configurations`，选中 `CoffeeShopApplication`；
 2. 点击「修改选项(M)」→ 勾选「环境变量」（Environment variables）；
-3. 在新增的环境变量框中填写 `DB_PASSWORD=你的MySQL密码`，如有需要可同时填 `DB_USERNAME`；
+3. 在新增的环境变量框中填写 `DB_HOST=localhost`、`DB_PORT=3306`、`DB_USERNAME=root`、`DB_PASSWORD=你的MySQL密码`（不需要覆盖的可以不填）；
 4. 保存后重新启动应用。
 
-**方式二：PowerShell 环境变量**
+**方式三：PowerShell 环境变量**
 
 ```powershell
+$env:DB_HOST = "localhost"
+$env:DB_PORT = "3306"
 $env:DB_USERNAME = "root"
 $env:DB_PASSWORD = "你的MySQL密码"
 mvn spring-boot:run
@@ -132,13 +180,18 @@ mvn spring-boot:run
 
 仅对当前终端会话生效。
 
-**方式三：启动参数直接覆盖**
+**方式四：启动参数直接覆盖**
 
 ```bash
-java -jar target/coffee-shop-0.0.1-SNAPSHOT.jar --spring.datasource.password=你的MySQL密码
+java -jar target/coffee-shop-v2.4.jar \
+  --spring.datasource.url="jdbc:mysql://192.168.1.10:3306/coffee_shop?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true" \
+  --spring.datasource.username=root \
+  --spring.datasource.password=你的MySQL密码
 ```
 
-如果本机 MySQL 的连接地址、端口或库名不同，也需要同步修改上面 `url` 中的 `localhost:3306/coffee_shop` 部分。
+说明：`DB_HOST` 和 `DB_PORT` 在 `application.yml` 中拼进 JDBC URL，启动参数方式需要直接覆盖完整的 `spring.datasource.url`；用户名和密码分别对应 `spring.datasource.username`、`spring.datasource.password`。
+
+如果本机 MySQL 的连接地址、端口或库名不同，优先通过 `DB_HOST`、`DB_PORT` 环境变量指定；库名需要在 `application.yml` 的 `url` 中手动修改 `coffee_shop` 部分。
 
 ### 4. 启动项目
 
@@ -149,18 +202,22 @@ java -jar target/coffee-shop-0.0.1-SNAPSHOT.jar --spring.datasource.password=你
 3. 等待 Maven 依赖加载完成；
 4. 运行 `CoffeeShopApplication` 的 `main` 方法。
 
-方式二：命令行启动：
+方式二：双击 `start.bat`（Windows）或执行 `start.sh`（Linux/macOS），脚本会自动设置数据库环境变量默认值、查找 jar 并在需要时自动打包，详见上面「配置数据库连接」。
+
+方式三：命令行启动：
 
 ```bash
 mvn spring-boot:run
 ```
 
-方式三：先打包再运行：
+方式四：先打包再运行：
 
 ```bash
 mvn clean package
-java -jar target/coffee-shop-0.0.1-SNAPSHOT.jar
+java -jar target/coffee-shop-v2.4.jar
 ```
+
+jar 文件名由 `pom.xml` 中的 `<artifactId>` 和 `<version>` 决定，当前为 `coffee-shop-v2.4.jar`。
 
 启动成功后访问：<http://localhost:8080/>
 
@@ -192,7 +249,7 @@ java -jar target/coffee-shop-0.0.1-SNAPSHOT.jar
 - `/api/admin/**` 只允许 `ADMIN`；
 - `/api/staff/**` 只允许 `STAFF`；
 - `/api/orders/**` 只允许 `CUSTOMER`；
-- 账号被删除或角色被修改后，旧的登录 session 会失效，需要重新登录；
+- 账号被停用、启用或角色被修改后，旧的登录 session 会失效，需要重新登录；
 - 登录接口、注册接口、商品浏览、分类和规格查询为公开接口；
 - 顾客只能查看和操作自己的订单。
 
