@@ -33,6 +33,15 @@
 - 订单按状态、日期、顾客筛选和分页
 - 查看订单详情和时间节点
 
+### AI 助手（v2.5）
+
+三个端页面右下角都提供「AI 助手」浮窗，后端通过 OpenAI Chat Completions 兼容接口调用大模型，并且只把后端白名单里的工具提供给模型：
+
+- 顾客：可以查商品、查规格、查自己的订单，并让助手生成点单草稿；草稿只预览算价、不写数据库，必须由顾客手动点击「确认下单」才会生成一笔待支付订单，支付仍需到「我的订单」手动操作
+- 店员 / 管理员：只能查询商品、规格和权限范围内的订单，不能生成草稿、代客下单或修改订单，直接调用确认接口返回 403
+- 模型只负责理解问题和发起工具调用；工具能否执行、能查谁的数据由后端按登录 Session 的角色判断，金额由后端按数据库实时价格重新计算
+- 需要支持工具调用（function calling）的模型；没有配置 API Key 时项目仍可正常启动和点单，只有 AI 对话会返回 503 提示
+
 ### 订单状态
 
 ```text
@@ -50,6 +59,7 @@
 - 前端：原生 HTML、CSS、JavaScript
 - 构建工具：Maven
 - 会话认证：Servlet HttpSession + 自定义拦截器
+- AI 助手：OpenAI Chat Completions 兼容接口（默认阿里云百炼 compatible-mode），使用 JDK 21 内置 `HttpClient`，无额外第三方 SDK 依赖
 
 ## 项目结构
 
@@ -63,6 +73,12 @@ coffee-shop
     ├── main
     │   ├── java/com/xingchen/coffeeshop
     │   │   ├── CoffeeShopApplication.java   启动类
+    │   │   ├── agent                     AI 助手模块
+    │   │   │   ├── controller            AgentController：/api/agent 聊天与确认下单接口
+    │   │   │   ├── dto                   AgentInput：模型与前端入参校验
+    │   │   │   ├── llm                   OpenAiCompatibleClient：调用大模型
+    │   │   │   ├── service               AgentService：提示词、工具循环、会话历史与草稿
+    │   │   │   └── tool                  ToolDefinitions 工具声明、AgentTools 工具执行
     │   │   ├── common                    公共组件、权限拦截、异常处理
     │   │   ├── controller                控制器
     │   │   ├── service                   业务逻辑
@@ -139,7 +155,9 @@ chmod +x start.sh
 ./start.sh
 ```
 
-脚本会先读取环境变量（未设置时使用上表默认值），再在 `target` 下查找 `coffee-shop-*.jar` 直接启动，存在多个版本时选择修改时间最新的那个；找不到可执行 jar 时会尝试执行 `mvn -DskipTests package` 重新打包，如果本机没有安装 Maven 则会提示先用 IDEA 的 Maven 面板执行 `package`。注意脚本不会自动检测源码是否改动，改完代码后请先在 IDEA 里重新打包（或命令行执行 `mvn clean package`），再运行脚本。连接信息不同时，先设置环境变量再运行：
+`start.bat` 会先读取环境变量（数据库变量和 AI 的三个变量都可以在脚本顶部同一处设置默认值，也可提前用系统环境变量覆盖；AI 变量含义见下面「配置 AI 助手」），再从 `pom.xml` 读取项目版本号（当前为 `v2.5`），优先启动版本一致的 `target\coffee-shop-<版本>.jar`，避免 `target` 里同时留有旧版本 jar 时误启动旧包；对应版本的 jar 不存在时会尝试执行 `mvn -q -DskipTests package` 重新打包，如果本机没有安装 Maven 则会提示先用 IDEA 的 Maven 面板执行 `package`。启动前会打印当前数据库连接和 AI 配置状态（只显示 Key 是否已配置，不打印 Key 内容）。`start.sh` 仍按修改时间选择 `target` 下最新的 jar。
+
+注意脚本不会自动检测源码是否改动，同一版本改完代码后请先在 IDEA 里重新打包（或命令行执行 `mvn clean package`），再运行脚本。连接信息不同时，先设置环境变量再运行：
 
 ```powershell
 # PowerShell 示例
@@ -183,7 +201,7 @@ mvn spring-boot:run
 **方式四：启动参数直接覆盖**
 
 ```bash
-java -jar target/coffee-shop-v2.4.jar \
+java -jar target/coffee-shop-v2.5.jar \
   --spring.datasource.url="jdbc:mysql://192.168.1.10:3306/coffee_shop?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true" \
   --spring.datasource.username=root \
   --spring.datasource.password=你的MySQL密码
@@ -193,7 +211,55 @@ java -jar target/coffee-shop-v2.4.jar \
 
 如果本机 MySQL 的连接地址、端口或库名不同，优先通过 `DB_HOST`、`DB_PORT` 环境变量指定；库名需要在 `application.yml` 的 `url` 中手动修改 `coffee_shop` 部分。
 
-### 4. 启动项目
+### 4. 配置 AI 助手（可选）
+
+AI 助手只需要填 3 个环境变量：接口地址、API Key、模型名；不填时默认连接阿里云百炼。`application.yml` 的 `coffee.agent` 段如下：
+
+```yaml
+coffee:
+  agent:
+    enabled: true
+    provider: ${LLM_PROVIDER:auto}
+    base-url: ${OPENAI_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
+    api-key: ${OPENAI_API_KEY:}
+    model: ${OPENAI_MODEL:qwen-plus}
+    timeout-seconds: 60
+    send-thinking-flag: true
+```
+
+| 环境变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `OPENAI_BASE_URL` | 百炼兼容地址 `https://dashscope.aliyuncs.com/compatible-mode/v1` | 接口根地址，代码会自动在末尾补 `/chat/completions` |
+| `OPENAI_API_KEY` | 空 | 模型平台 API Key，不要写进源码或提交到仓库 |
+| `OPENAI_MODEL` | `qwen-plus` | 模型名称，需要支持工具调用（function calling） |
+
+说明：
+
+- 这三个变量适用于任何 OpenAI Chat Completions 兼容平台（百炼、DeepSeek、OpenAI 等），只是地址、Key、模型名不同；
+- `provider` 默认 `auto`，会按 `OPENAI_BASE_URL` 的域名自动判断是不是百炼：只有百炼才会发送 `enable_thinking=false`（关闭思考模式，`send-thinking-flag` 默认 `true`，模型不支持该参数时改为 `false`），普通 OpenAI 兼容平台不会收到这个专有参数，不需要手动设置；
+- `enabled=false` 时 AI 助手整体关闭，聊天接口返回 503；`timeout-seconds` 为单次模型请求超时秒数；
+- 不配置 `OPENAI_API_KEY` 项目也能正常启动和点单，只有点击 AI 助手时会提示未配置 Key（503）；
+- 模型接口超时、Key 无效、欠费或限流时，后端会转换成中文提示返回，不影响普通点单。
+
+配置示例（先设置环境变量，再执行 `start.bat`）：
+
+```bat
+rem 用百炼：只需要 Key，地址和模型用默认值
+set OPENAI_API_KEY=你的APIKey
+start.bat
+```
+
+```powershell
+# 用其他 OpenAI 兼容平台：填地址、Key、模型名即可，provider 会自动识别
+$env:OPENAI_BASE_URL = "https://api.deepseek.com/v1"
+$env:OPENAI_API_KEY = "你的APIKey"
+$env:OPENAI_MODEL = "deepseek-chat"
+.\start.bat
+```
+
+如果使用百炼但地址走了自己的代理域名导致自动识别不到，可额外设置 `LLM_PROVIDER=bailian`。
+
+### 5. 启动项目
 
 方式一：使用 IDEA
 
@@ -214,10 +280,10 @@ mvn spring-boot:run
 
 ```bash
 mvn clean package
-java -jar target/coffee-shop-v2.4.jar
+java -jar target/coffee-shop-v2.5.jar
 ```
 
-jar 文件名由 `pom.xml` 中的 `<artifactId>` 和 `<version>` 决定，当前为 `coffee-shop-v2.4.jar`。
+jar 文件名由 `pom.xml` 中的 `<artifactId>` 和 `<version>` 决定，当前为 `coffee-shop-v2.5.jar`。
 
 启动成功后访问：<http://localhost:8080/>
 
@@ -249,6 +315,8 @@ jar 文件名由 `pom.xml` 中的 `<artifactId>` 和 `<version>` 决定，当前
 - `/api/admin/**` 只允许 `ADMIN`；
 - `/api/staff/**` 只允许 `STAFF`；
 - `/api/orders/**` 只允许 `CUSTOMER`；
+- `/api/agent/**` 需要登录；AI 助手按登录角色下发工具白名单，只有 `CUSTOMER` 可以生成点单草稿和调用确认下单接口；
+- 模型只能发起工具调用建议，工具是否执行、能查哪些数据由后端按 Session 角色再次校验；
 - 账号被停用、启用或角色被修改后，旧的登录 session 会失效，需要重新登录；
 - 登录接口、注册接口、商品浏览、分类和规格查询为公开接口；
 - 顾客只能查看和操作自己的订单。
@@ -337,6 +405,15 @@ jar 文件名由 `pom.xml` 中的 `<artifactId>` 和 `<version>` 决定，当前
 | GET | `/api/admin/orders?status=&date=&keyword=&page=&size=` | ADMIN | 订单分页查询 |
 | GET | `/api/admin/orders/{id}` | ADMIN | 订单详情 |
 
+### AI 助手
+
+| 方法 | 路径 | 权限 | 说明 |
+| --- | --- | --- | --- |
+| POST | `/api/agent/chat` | CUSTOMER / STAFF / ADMIN（需登录） | 发送消息给 AI 助手，请求体 `{"message": "..."}`（1~500 字）；顾客可能同时返回 `draft` 点单草稿（不写库） |
+| POST | `/api/agent/orders/confirm` | CUSTOMER | 顾客手动确认草稿下单，请求体 `{"remark": "", "items": [{"productId": 1, "quantity": 1, "specOptionIds": []}]}`，成功生成一笔待支付订单 |
+
+店员、管理员调用 `/api/agent/orders/confirm` 返回 403；订单金额由后端按数据库实时价格重新计算，不采用请求体里的价格。
+
 ## 数据库表
 
 | 表名 | 说明 |
@@ -355,7 +432,9 @@ jar 文件名由 `pom.xml` 中的 `<artifactId>` 和 `<version>` 决定，当前
 
 - 必做功能：账号与权限、商品与规格、点单与下单、订单与制作、订单管理；
 - 选做/扩展：模拟支付、下单 15 分钟未支付自动取消、外键以及用户逻辑删除（有订单停用 无订单关联则删除）；
+- 扩展（v2.5）：AI 点单助手，支持 OpenAI Chat Completions 兼容平台、工具调用、三角色权限（顾客生成草稿并手动确认下单，店员 / 管理员只读查询）；
 - 未完成：支付记录及管理端按日期查询、部署上线、每日库存、优惠券、销售看板、图片上传、一键叫号。
+- 已知限制：AI 助手需要模型支持工具调用，当前为非流式一次性返回；模型偶尔只返回文字报价而没有生成草稿或答非所问属于已知情况，可重新提问或改用普通点单。
 
 
 

@@ -746,3 +746,171 @@ td img {
         padding: 14px 12px 120px;
     }
 }
+
+/* 三端共用的 AI 助手，顾客端为底部购物车留出空间 */
+.agent {
+    --agent-bottom: 20px;
+    position: fixed;
+    right: 18px;
+    bottom: var(--agent-bottom);
+    z-index: 40;
+}
+
+.agent-customer {
+    --agent-bottom: 76px;
+}
+
+.agent [hidden] {
+    display: none !important;
+}
+
+.agent-open, .agent-close {
+    color: #fff;
+    border: 0;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.agent-open {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 18px;
+    border-radius: 24px;
+    background: var(--brown);
+    box-shadow: 0 4px 14px #4a322739;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.agent-open:hover {
+    background: var(--brown-dark);
+}
+
+#agent-panel {
+    display: flex;
+    flex-direction: column;
+    width: min(380px, calc(100vw - 36px));
+    height: min(560px, calc(100dvh - var(--agent-bottom) - 16px));
+    overflow: hidden;
+    border-radius: 16px;
+    background: white;
+    box-shadow: 0 8px 40px #4a322733;
+}
+
+#agent-panel header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--brown-dark);
+    color: white;
+    padding: 12px 16px;
+    font-size: 16px;
+}
+
+.agent-mode {
+    color: #f0dfce;
+    font-size: 12px;
+}
+
+.agent-close {
+    background: transparent;
+    margin-left: auto;
+    font-size: 22px;
+    width: 32px;
+    height: 32px;
+}
+
+.agent-log {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--cream);
+    padding: 16px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.agent-line {
+    width: fit-content;
+    max-width: 91%;
+    padding: 10px 13px;
+    margin-bottom: 12px;
+    border-radius: 4px 14px 14px;
+    background: white;
+    white-space: pre-wrap;
+}
+
+.agent-mine {
+    margin-left: auto;
+    border-radius: 14px 4px 14px 14px;
+    background: var(--brown);
+    color: white;
+}
+
+.agent-error {
+    color: var(--red);
+}
+
+.agent-pending, .agent-item small, .agent-remark {
+    color: #756457;
+    font-size: 13px;
+}
+
+.agent-draft {
+    padding: 14px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    margin-bottom: 12px;
+    background: white;
+}
+
+.agent-draft strong, .agent-amount {
+    color: var(--brown-dark);
+}
+
+.agent-item {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 3px 8px;
+    border-top: 1px solid var(--border);
+    margin: 10px 0;
+    padding-top: 10px;
+}
+
+.agent-item small {
+    grid-column: 1 / -1;
+}
+
+.agent-amount {
+    display: block;
+    margin: 12px 0;
+    text-align: right;
+}
+
+.agent-draft .btn {
+    width: 100%;
+    padding: 10px;
+}
+
+.agent-form {
+    display: flex;
+    padding: 12px 14px 8px;
+    align-items: center;
+    gap: 8px;
+}
+
+.agent-form textarea {
+    flex: 1;
+    min-width: 0;
+    resize: none;
+    line-height: 1.5;
+}
+
+.agent-note {
+    padding-bottom: 12px;
+    color: #756457;
+    text-align: center;
+    font-size: 12px;
+}

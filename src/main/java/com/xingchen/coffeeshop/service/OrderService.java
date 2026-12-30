@@ -82,7 +82,7 @@ public class OrderService {
         return message != null && message.matches("(?is).*for key '(?:t_order[.])?(?:uk_order_no|order_no)'");
     }
 
-    private Order createOrderOnce(Long userId, OrderCreateRequest req) {
+    public Order previewOrder(OrderCreateRequest req) {
         if (req.getItems() == null || req.getItems().isEmpty()) {
             throw new BizException("购物车是空的");
         }
@@ -95,10 +95,9 @@ public class OrderService {
                 .filter(o -> o.getEnabled() != null && o.getEnabled() == 1)
                 .collect(Collectors.groupingBy(SpecOption::getGroupId,
                         Collectors.mapping(SpecOption::getId, Collectors.toSet())));
-        List<Long> requiredGroupIds = groups.stream()
-                .map(SpecGroup::getId)
-                .filter(id -> !enabledOptionIdsByGroup.getOrDefault(id, Set.of()).isEmpty())
-                .collect(Collectors.toList());
+        List<SpecGroup> requiredGroups = groups.stream()
+                .filter(group -> enabledOptionIdsByGroup.containsKey(group.getId()))
+                .toList();
 
         List<OrderItem> items = new ArrayList<>();
         BigDecimal total = BigDecimal.ZERO;
@@ -134,8 +133,11 @@ public class OrderService {
                 selectedByGroup.put(option.getGroupId(), option);
                 extra = extra.add(option.getExtraPrice() == null ? BigDecimal.ZERO : option.getExtraPrice());
             }
-            if (selectedByGroup.size() != requiredGroupIds.size()) {
-                throw new BizException("请把「" + product.getName() + "」的每个规格组都选好");
+            List<String> missing = requiredGroups.stream()
+                    .filter(group -> !selectedByGroup.containsKey(group.getId()))
+                    .map(SpecGroup::getName).toList();
+            if (!missing.isEmpty()) {
+                throw new MissingSpecsException(product, missing);
             }
             StringBuilder specText = new StringBuilder();
             for (SpecGroup group : groups) {
@@ -164,11 +166,37 @@ public class OrderService {
         }
 
         Order order = new Order();
+        order.setTotalAmount(total);
+        order.setRemark(req.getRemark());
+        order.setItems(items);
+        return order;
+    }
+
+    public static class MissingSpecsException extends BizException {
+        private final Long productId;
+        private final List<String> missingGroups;
+
+        public MissingSpecsException(Product product, List<String> missingGroups) {
+            super("请把「" + product.getName() + "」的每个规格组都选好");
+            this.productId = product.getId();
+            this.missingGroups = missingGroups;
+        }
+
+        public Long getProductId() {
+            return productId;
+        }
+
+        public List<String> getMissingGroups() {
+            return missingGroups;
+        }
+    }
+
+    private Order createOrderOnce(Long userId, OrderCreateRequest req) {
+        Order order = previewOrder(req);
+        List<OrderItem> items = order.getItems();
         order.setOrderNo(generateOrderNo());
         order.setUserId(userId);
         order.setStatus(Order.UNPAID);
-        order.setTotalAmount(total);
-        order.setRemark(req.getRemark());
         order.setCreatedAt(LocalDateTime.now());
         if (orderMapper.insert(order) != 1 || order.getId() == null) {
             throw new BizException("订单保存失败，请重试");
@@ -180,7 +208,6 @@ public class OrderService {
         if (orderItemMapper.batchInsert(items) != items.size()) {
             throw new BizException("订单明细保存不完整，请重试");
         }
-        order.setItems(items);
         return order;
     }
 
