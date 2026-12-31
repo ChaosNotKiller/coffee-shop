@@ -7,6 +7,7 @@ import com.xingchen.coffeeshop.common.WebConfig;
 import com.xingchen.coffeeshop.entity.Order;
 import com.xingchen.coffeeshop.entity.Product;
 import com.xingchen.coffeeshop.entity.SpecGroup;
+import com.xingchen.coffeeshop.entity.SpecOption;
 import com.xingchen.coffeeshop.entity.User;
 import com.xingchen.coffeeshop.service.AuthService;
 import com.xingchen.coffeeshop.service.CatalogService;
@@ -88,20 +89,15 @@ public class AdminController {
     }
 
     @PutMapping("/spec-options/{id}")
-    public Result<Void> updateSpecOption(@PathVariable Long id, @RequestBody Map<String, Object> body) {
-        Object price = body.get("extraPrice");
-        BigDecimal extraPrice = price == null ? BigDecimal.ZERO : new BigDecimal(price.toString());
-        Integer enabled = body.get("enabled") == null ? 1 : Integer.valueOf(body.get("enabled").toString());
-        catalogService.updateSpecOption(id, (String) body.get("label"), extraPrice, enabled);
+    public Result<Void> updateSpecOption(@PathVariable Long id, @RequestBody SpecOption body) {
+        BigDecimal price = body.getExtraPrice() == null ? BigDecimal.ZERO : body.getExtraPrice();
+        catalogService.updateSpecOption(id, body.getLabel(), price, body.getEnabled());
         return Result.ok();
     }
 
     @PostMapping("/spec-options")
-    public Result<Void> addSpecOption(@RequestBody Map<String, Object> body) {
-        Long groupId = Long.valueOf(body.get("groupId").toString());
-        Object price = body.get("extraPrice");
-        BigDecimal extraPrice = price == null ? BigDecimal.ZERO : new BigDecimal(price.toString());
-        catalogService.addSpecOption(groupId, (String) body.get("label"), extraPrice);
+    public Result<Void> addSpecOption(@RequestBody SpecOption body) {
+        catalogService.addSpecOption(body.getGroupId(), body.getLabel(), body.getExtraPrice());
         return Result.ok();
     }
 

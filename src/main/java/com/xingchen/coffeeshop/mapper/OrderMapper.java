@@ -123,8 +123,8 @@ public interface OrderMapper {
             """)
     List<Order> listByStatus(@Param("status") String status);
 
-    @Select("select count(*) from t_order where pickup_date = #{date} and pickup_no is not null")
-    long countPickupNo(@Param("date") LocalDate date);
+    @Select("select coalesce(max(cast(pickup_no as unsigned)), 0) from t_order where pickup_date = #{date}")
+    long maxPickupNo(@Param("date") LocalDate date);
 
     // ---------------- 状态流转（每条都带旧状态条件，防止乱改） ----------------
 
@@ -139,7 +139,7 @@ public interface OrderMapper {
     int cancelUnpaid(@Param("id") Long id, @Param("now") LocalDateTime now);
 
     @Update("update t_order set status = 'CANCELLED', cancel_time = #{now}, cancel_request = 0 "
-            + "where id = #{id} and status = 'PAID'")
+            + "where id = #{id} and status = 'PAID' and cancel_request = 1")
     int cancelPaid(@Param("id") Long id, @Param("now") LocalDateTime now);
 
     @Update("update t_order set cancel_request = 1, cancel_request_time = #{now} "

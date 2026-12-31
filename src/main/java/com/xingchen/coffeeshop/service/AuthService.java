@@ -53,6 +53,7 @@ public class AuthService {
         if (req.getNickname() == null || req.getNickname().trim().isEmpty()) {
             throw new BizException("请填写昵称");
         }
+        checkLengths(req.getUsername(), req.getNickname(), req.getPhone());
         String username = req.getUsername().trim();
         if (userMapper.findByUsername(username) != null) {
             throw new BizException("该账号已被注册");
@@ -76,6 +77,7 @@ public class AuthService {
         if (nickname == null || nickname.trim().isEmpty()) {
             throw new BizException("昵称不能为空");
         }
+        checkLengths(loginUser.getUsername(), nickname, phone);
         User user = userMapper.findById(loginUser.getId());
         if (user == null) {
             throw new BizException("用户不存在");
@@ -87,7 +89,7 @@ public class AuthService {
 
 
     public PageResult<User> pageUsers(String keyword, String role, int page, int size) {
-        int offset = (page - 1) * size;
+        int offset = PageResult.offset(page, size);
         List<User> list = userMapper.page(keyword, role, offset, size);
         long total = userMapper.count(keyword, role);
         return PageResult.of(total, list);
@@ -160,6 +162,15 @@ public class AuthService {
         }
     }
 
+    private void checkLengths(String username, String nickname, String phone) {
+        if (username.trim().length() > 50 || nickname.trim().length() > 50) {
+            throw new BizException("账号和昵称最多 50 字");
+        }
+        if (phone != null && phone.length() > 20) {
+            throw new BizException("手机号最多 20 个字符");
+        }
+    }
+
     private void checkAccountForm(User form, boolean needPassword) {
         if (isBlank(form.getUsername())) {
             throw new BizException("请填写账号");
@@ -170,6 +181,7 @@ public class AuthService {
         if (isBlank(form.getNickname())) {
             throw new BizException("请填写昵称");
         }
+        checkLengths(form.getUsername(), form.getNickname(), form.getPhone());
         if (form.getRole() == null || !ROLES.contains(form.getRole())) {
             throw new BizException("角色不合法");
         }

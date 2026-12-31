@@ -60,6 +60,13 @@ public class AuthInterceptor implements HandlerInterceptor {
             return false;
         }
 
+        // 同一浏览器的标签页共享 Cookie。旧页面不能拿新登录人的会话查单或提交。
+        String pageUser = request.getHeader("X-Page-User");
+        if (pageUser != null && !pageUser.equals(user.getId().toString())) {
+            writeJson(response, 401, "其他页面已切换账号，请重新核对当前账号");
+            return false;
+        }
+
         String uri = request.getRequestURI();
         if (uri.startsWith("/api/admin/") && !"ADMIN".equals(user.getRole())) {
             writeJson(response, 403, "只有管理员才能操作");

@@ -519,6 +519,8 @@ td img {
 
 .order-foot .actions {
     margin-left: auto;
+    flex-wrap: wrap;
+    align-items: center;
     display: flex;
     gap: 8px;
 }
@@ -760,7 +762,7 @@ td img {
     --agent-bottom: 76px;
 }
 
-.agent [hidden] {
+.agent [hidden], .agent-open[hidden] {
     display: none !important;
 }
 
@@ -913,4 +915,288 @@ td img {
     color: #756457;
     text-align: center;
     font-size: 12px;
+}
+
+/* 小屏把导航分行，后台每条记录单独展示，避免横向找操作按钮。 */
+#user-name {
+    max-width: 14em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.card .body, .order-card, .mini-order, .modal, .panel td {
+    overflow-wrap: anywhere;
+}
+.nav button, .cart-bar button, .badge {
+    white-space: nowrap;
+}
+.modal input, .modal textarea, .modal .field {
+    min-width: 0;
+    max-width: 100%;
+}
+@media (max-width: 900px) {
+    .nav {
+        height: auto;
+        min-height: 52px;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        padding: 9px 12px;
+        gap: 8px;
+    }
+    .nav .brand {
+        font-size: 16px;
+        white-space: nowrap;
+    }
+    .nav .user {
+        gap: 6px;
+        margin-left: auto;
+    }
+    .nav .user button {
+        padding: 6px 9px;
+    }
+    #user-name {
+        max-width: 20vw;
+    }
+    .nav .tabs {
+        order: 3;
+        flex-basis: 100%;
+    }
+    .nav .tab {
+        flex: 1;
+        padding: 7px 2px;
+    }
+    .staff-page .nav .tabs {
+        font-size: 12px;
+    }
+    .admin-page .panel {
+        padding: 12px;
+    }
+    .admin-page .panel .row {
+        gap: 8px;
+    }
+    .admin-page .panel .row > input, .admin-page .panel .row > select {
+        flex: 1 1 115px;
+        min-width: 0;
+    }
+    .admin-page .panel .row > .spacer {
+        display: none;
+    }
+    .admin-page .panel table, .admin-page .panel tbody {
+        display: block;
+    }
+    .admin-page .panel thead {
+        display: none;
+    }
+    .admin-page .panel tr {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px 14px;
+        border-bottom: 1px solid var(--border);
+        padding: 14px 0;
+    }
+    .admin-page .panel tr:first-child {
+        padding-top: 0;
+    }
+    .admin-page .panel tr:last-child {
+        border: none;
+        padding-bottom: 0;
+    }
+    .admin-page .panel td {
+        min-width: 0;
+        padding: 0;
+        border: none;
+    }
+    .admin-page .panel td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        font-size: 12px;
+        margin-bottom: 3px;
+        color: #765f50;
+    }
+    .admin-page .panel td:last-child,
+    .admin-page #order-rows td:first-child,
+    .admin-page #user-rows td:nth-child(7) {
+        grid-column: 1 / -1;
+    }
+    .admin-page .panel td:last-child::before {
+        display: none;
+    }
+    .admin-page .panel td .btn {
+        padding: 8px 11px;
+    }
+    .admin-page #spec-groups td input,
+    .admin-page #spec-groups td select {
+        width: 100% !important;
+        max-width: 100%;
+    }
+    .admin-page #spec-groups td:nth-child(4) {
+        grid-column: auto;
+        align-self: end;
+    }
+    .admin-page #spec-groups td:nth-child(4) button {
+        width: 100%;
+    }
+    .pager {
+        flex-wrap: wrap;
+    }
+    .pager button {
+        min-width: 27px;
+        padding: 0 6px;
+    }
+}
+@media (max-width: 600px) {
+    .nav .brand small, .cart-bar > .muted:nth-child(3) {
+        display: none;
+    }
+    .nav .brand {
+        font-size: 14px;
+    }
+    .nav .tab {
+        font-size: 13px;
+    }
+    .page .row {
+        gap: 8px;
+    }
+    #search {
+        width: auto !important;
+        min-width: 0;
+        flex: 1;
+    }
+    #view-menu .spacer {
+        display: none;
+    }
+    .chip {
+        padding: 7px 12px;
+    }
+    .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+    .card img {
+        height: 104px;
+    }
+    .card .body {
+        padding: 10px;
+    }
+    .card .bottom {
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+    .card .btn.sm, .order-foot .btn.sm, .mini-order .btn.sm {
+        padding: 7px 10px;
+    }
+    .cart-bar {
+        padding: 9px 10px calc(9px + env(safe-area-inset-bottom));
+        gap: 7px;
+        white-space: nowrap;
+    }
+    .cart-bar .btn {
+        padding: 9px 12px;
+    }
+    .cart-bar .muted {
+        font-size: 13px;
+    }
+    .cart-bar .total {
+        font-size: 16px;
+    }
+    .agent {
+        right: 12px;
+        --agent-bottom: calc(12px + env(safe-area-inset-bottom));
+    }
+    .agent-customer {
+        --agent-bottom: calc(68px + env(safe-area-inset-bottom));
+    }
+    .agent-open {
+        flex-shrink: 0;
+        padding: 9px 10px;
+        font-size: 13px;
+        white-space: nowrap;
+        border-radius: 9px;
+        gap: 4px;
+        box-shadow: none;
+    }
+    .nav .agent-open {
+        padding: 7px 9px;
+        background: #faf2e7;
+        color: var(--brown-dark);
+    }
+    .agent-open svg {
+        width: 16px;
+        height: 16px;
+    }
+    .nav .brand small, .nav .agent-open svg {
+        display: none;
+    }
+    .cart-bar .total {
+        min-width: 0;
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+    #agent-panel {
+        width: calc(100vw - 24px);
+    }
+    .page {
+        padding-bottom: calc(138px + env(safe-area-inset-bottom));
+    }
+    .mask {
+        padding: 10px;
+    }
+    .modal {
+        padding: 16px;
+        max-height: 88dvh;
+    }
+    .modal .row {
+        gap: 8px;
+    }
+    .modal th, .modal td {
+        padding: 8px 3px;
+        font-size: 12px;
+    }
+    .modal .row .field {
+        flex-basis: 125px !important;
+    }
+    .order-no {
+        font-size: 13px;
+        letter-spacing: 0;
+    }
+    #toast {
+        top: 100px;
+        width: max-content;
+        max-width: 90vw;
+    }
+}
+@media (max-width: 380px) {
+    .agent-open svg {
+        display: none;
+    }
+    .cart-bar .agent-open {
+        padding-inline: 7px;
+    }
+    #user-name {
+        max-width: 13vw;
+    }
+    .nav .user button {
+        padding: 6px;
+    }
+    .cart-bar {
+        gap: 4px;
+    }
+    .cart-bar .btn {
+        padding: 9px 7px;
+    }
+}
+
+.agent-shortcuts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    padding: 10px 14px 0;
+}
+.agent-shortcuts .btn {
+    border-radius: 16px;
+    color: var(--brown);
+    padding: 5px 12px;
+}
+.agent-shortcuts .btn:hover {
+    background: var(--cream);
 }

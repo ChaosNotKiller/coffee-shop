@@ -5,30 +5,38 @@
 
 /** 统一请求方法：自动带 cookie(session)，自动处理 401 和错误提示 */
 const API = {
+    pageUser: null,
     async request(url, options = {}) {
         const opt = { method: options.method || 'GET', headers: {} };
+        if (this.pageUser) {
+            opt.headers['X-Page-User'] = String(this.pageUser);
+        }
         if (options.body !== undefined) {
             opt.headers['Content-Type'] = 'application/json';
             opt.body = JSON.stringify(options.body);
         }
-        const res = await fetch(url, opt);
-
-        // 没登录（session 过期）就回登录页；本身就在登录页就不用再跳，避免死循环
-        if (res.status === 401) {
-            if (!/login\.html$/.test(location.pathname)) {
-                location.href = '/login.html';
-            }
-            throw new Error('请先登录');
+        let res;
+        try {
+            res = await fetch(url, opt);
+        } catch (e) {
+            throw new Error('网络连接失败，请检查网络后重试。提交过订单时请先查“我的订单”。');
         }
-
         let data;
         try {
             data = await res.json();
         } catch (e) {
-            throw new Error('服务器返回异常，请查看后端控制台');
+            throw new Error('服务暂时不可用，请稍后重试');
+        }
+        if (res.status === 401 && !/login\.html$/.test(location.pathname)) {
+            if (data.msg && data.msg !== '请先登录') {
+                sessionStorage.setItem('login-notice', data.msg);
+            }
+            location.replace('/login.html');
         }
         if (!res.ok || data.code !== 0) {
-            throw new Error(data.msg || '请求失败');
+            const error = new Error(data.msg || '请求失败');
+            error.status = res.status;
+            throw error;
         }
         return data.data;
     },
@@ -115,32 +123,57 @@ function homeOf(role) {
     return '/customer.html';
 }
 
-/** 页面加载时确认登录身份，角色不对就踢回登录页 */
+// 页面与 AI 助手共享本次登录身份。每次请求都由服务器校验真正的 Session。
+let loginRequest;
+function currentUser() {
+    if (!loginRequest) {
+        loginRequest = API.get('/api/auth/me').then(user => {
+            API.pageUser = user.id;
+            return user;
+        });
+    }
+    return loginRequest;
+}
+
 async function requireRole(role) {
-    const me = await API.get('/api/auth/me');
+    const me = await currentUser();
     if (me.role !== role) {
-        alert('当前账号是「' + (ROLE_TEXT[me.role] || me.role) + '」，请用对应端的账号登录');
-        location.href = '/login.html';
+        location.replace(homeOf(me.role));
         throw new Error('角色不匹配');
     }
+    showLoginNotice();
     return me;
 }
 
-/** 退出登录 */
+function showLoginNotice() {
+    const notice = sessionStorage.getItem('login-notice');
+    if (notice) {
+        sessionStorage.removeItem('login-notice');
+        toast(notice, true);
+    }
+}
+
 async function doLogout() {
     try {
         await API.post('/api/auth/logout');
+        location.replace('/login.html');
     } catch (e) {
-        // 忽略：反正要跳走了
+        toast(e.message, true);
     }
-    location.href = '/login.html';
 }
+
+// 浏览器“后退”恢复的页面可能属于已经退出的账号。
+window.addEventListener('pageshow', event => {
+    if (event.persisted) {
+        location.reload();
+    }
+});
 
 /** 渲染分页按钮 */
 function renderPager(container, total, page, size, onChange) {
     const pages = Math.max(1, Math.ceil(total / size));
     container.innerHTML = '';
-    if (total <= 0) {
+    if (pages <= 1) {
         return;
     }
 

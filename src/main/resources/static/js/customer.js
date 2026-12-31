@@ -44,6 +44,11 @@ function cartKey() {
 
 // ---------------- 初始化 ----------------
 (async function init() {
+    // 首页请求可能还没结束，先接住搜索按钮与回车事件。
+    document.getElementById('btn-search').onclick = doSearch;
+    document.getElementById('search').addEventListener('keydown', event => {
+        if (event.key === 'Enter' && !event.isComposing) doSearch();
+    });
     me = await requireRole('CUSTOMER');
     document.getElementById('user-name').textContent = me.nickname;
 
@@ -53,13 +58,6 @@ function cartKey() {
     renderCart();
     await loadProducts(false);
     await loadOrders();
-
-    document.getElementById('btn-search').onclick = doSearch;
-    document.getElementById('search').addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-            doSearch();
-        }
-    });
 
     // 顾客端每 5 秒自动同步订单状态和商品目录（与店员端刷新频率一致）
     pollTimer = setInterval(() => {
@@ -86,7 +84,7 @@ function refreshCurrentView() {
 function doSearch() {
     keyword = document.getElementById('search').value.trim();
     productPage = 1;
-    loadProducts();
+    if (me) loadProducts();
 }
 
 function switchView(name) {
@@ -138,9 +136,13 @@ async function loadProducts(notify = true) {
         do {
             catalogAgain = false;
             const [cats, sp] = await Promise.all([
-                API.get('/api/categories'),
+                API.get('/api/categories?onSale=true'),
                 API.get('/api/specs')
             ]);
+            if (categoryId && !cats.some(c => c.id === categoryId)) {
+                categoryId = null;
+                productPage = 1;
+            }
             let data = await API.get(productListUrl());
             // 商品被删除/下架后当前页可能越界，回到最后一页
             if (data.list.length === 0 && data.total > 0 && productPage > 1) {
@@ -159,8 +161,12 @@ async function loadProducts(notify = true) {
             renderCategoryChips();
             renderProductGrid(data);
             await syncOpenSpecModal();
-            await reconcileCart(notify);
+            if (!submitting) await reconcileCart(notify);
         } while (catalogAgain);
+    } catch (e) {
+        // 未同步成功时保留本地购物车，下次轮询重新尝试。
+        catalogSignature = '';
+        toast(e.message, true);
     } finally {
         catalogBusy = false;
     }
@@ -224,30 +230,30 @@ async function syncOpenSpecModal() {
     if (!specState || document.getElementById('spec-modal').classList.contains('hidden')) {
         return;
     }
+    const current = specState;
     try {
-        const p = await API.get('/api/products/' + specState.product.id);
+        const p = await API.get('/api/products/' + current.product.id);
+        if (specState !== current || document.getElementById('spec-modal').classList.contains('hidden')) {
+            return;
+        }
         if (!p || p.status !== 'ON') {
             closeModal('spec-modal');
             specState = null;
-            toast(`「${p ? p.name : '该商品'}」已下架`, true);
+            toast('该商品已下架', true);
             return;
         }
-        specState.product = p;
-        specs.forEach(g => {
-            const exists = g.options.some(o => o.id === specState.selected[g.id]);
-            if (!exists) {
-                if (g.options.length > 0) {
-                    specState.selected[g.id] = g.options[0].id;
-                } else {
-                    delete specState.selected[g.id];
-                }
-            }
-        });
+        current.product = p;
+        const changed = specs.some(group => !group.options.some(o => o.id === current.selected[group.id]));
+        if (changed) {
+            toast('原规格已变更，请重新选择缺少的规格', true);
+        }
         renderSpecModal();
     } catch (e) {
-        closeModal('spec-modal');
-        specState = null;
-        toast('该商品已下架或不存在', true);
+        if (e.status === 400 && e.message === '商品不存在' && specState === current) {
+            closeModal('spec-modal');
+            specState = null;
+        }
+        toast(e.message, true);
     }
 }
 
@@ -310,6 +316,10 @@ function changeSpecQty(delta) {
 
 // ---------------- 购物车 ----------------
 function addToCart() {
+    if (submitting) {
+        toast('订单提交中，请稍后再添加商品', true);
+        return;
+    }
     const p = specState.product;
     const ids = [];
     const labels = [];
@@ -320,12 +330,24 @@ function addToCart() {
             labels.push(o.label);
         }
     });
+    if (ids.length !== specs.length) {
+        toast('请先选好每组规格', true);
+        return;
+    }
     // 同一商品 + 同一套规格 视为同一行，数量叠加
     const key = p.id + ':' + ids.slice().sort((a, b) => a - b).join(',');
     const exist = cart.find(it => it.key === key);
     if (exist) {
-        exist.quantity = Math.min(99, exist.quantity + specState.qty);
+        if (exist.quantity + specState.qty > 99) {
+            toast('同款商品同一规格最多 99 杯，请调整数量', true);
+            return;
+        }
+        exist.quantity += specState.qty;
     } else {
+        if (cart.length >= 20) {
+            toast('一次最多点 20 种商品，请分开下单', true);
+            return;
+        }
         cart.push({
             key,
             productId: p.id,
@@ -345,14 +367,25 @@ function addToCart() {
 
 function loadCart() {
     try {
-        cart = JSON.parse(localStorage.getItem(cartKey()) || '[]');
+        const saved = JSON.parse(localStorage.getItem(cartKey()) || '[]');
+        cart = Array.isArray(saved) ? saved.filter(it => it && Number.isInteger(it.productId)
+            && Number.isInteger(it.quantity) && it.quantity > 0 && it.quantity <= 99
+            && Array.isArray(it.specOptionIds)) : [];
     } catch (e) {
         cart = [];
     }
 }
 
 function saveCart() {
-    localStorage.setItem(cartKey(), JSON.stringify(cart));
+    if (!cart.length) {
+        const remark = document.getElementById('order-remark');
+        if (remark) remark.value = '';
+    }
+    try {
+        localStorage.setItem(cartKey(), JSON.stringify(cart));
+    } catch (e) {
+        toast('浏览器无法保存购物车，刷新后可能丢失', true);
+    }
 }
 
 /** 商品/规格变化后，把购物车里的名称、单价、规格文字同步成最新 */
@@ -367,9 +400,17 @@ async function reconcileCart(notify) {
         try {
             productsById[id] = await API.get('/api/products/' + id);
         } catch (e) {
+            if (e.status !== 400 || e.message !== '商品不存在') {
+                throw e;
+            }
             productsById[id] = null;
         }
     }));
+    // 请求期间用户可能又添加了商品，不能用过期的结果覆盖新购物车。
+    if (JSON.stringify(cart) !== before) {
+        catalogSignature = '';
+        return;
+    }
 
     const optionById = new Map();
     specs.forEach(g => g.options.forEach(o => optionById.set(o.id, o)));
@@ -393,7 +434,7 @@ async function reconcileCart(notify) {
             }
             options.push(o);
         }
-        if (invalid) {
+        if (invalid || options.length !== specs.length) {
             removed = true;
             continue;
         }
@@ -421,7 +462,7 @@ async function reconcileCart(notify) {
         openCart();
     }
     if (notify) {
-        toast(removed ? '部分商品已下架或规格已停用，已从购物车移除' : '购物车中的商品信息已更新');
+        toast(removed ? '部分商品已下架或规格已变更，已移除，请重新选择' : '购物车中的商品信息已更新');
     }
 }
 
@@ -439,7 +480,7 @@ function renderCart() {
 }
 
 function clearCart() {
-    if (!cart.length) {
+    if (submitting || !cart.length) {
         return;
     }
     if (!confirm('确定清空购物车吗？')) {
@@ -487,7 +528,7 @@ function openCart() {
             </div>`).join('')}
         <div class="field" style="margin-top:14px">
             <label>备注（选填）</label>
-            <textarea id="order-remark" rows="2" placeholder="例如：少冰、打包、两杯分开装"></textarea>
+            <textarea id="order-remark" maxlength="255" rows="2" placeholder="例如：少冰、打包、两杯分开装"></textarea>
         </div>
         <div class="row" style="justify-content:flex-end;font-size:15px">
             合计 <span class="price" style="font-size:18px">${money(cartTotal())}</span>
@@ -506,6 +547,9 @@ function openCart() {
 
 // 自动刷新或重新打开购物车时，按钮会被重新创建。
 function updateSubmitButton() {
+    document.querySelectorAll('#cart-body .row button, #order-remark, .cart-bar .ghost').forEach(el => {
+        el.disabled = submitting;
+    });
     const button = document.getElementById('btn-submit-order');
     if (button) {
         button.disabled = submitting || !cart.length;
@@ -535,6 +579,14 @@ async function submitOrder() {
     submitting = true;
     try {
         updateSubmitButton();
+        // 最后一次核对菜单。变价、下架或缺规格时先让顾客重新核对。
+        const previous = JSON.stringify(cart);
+        specs = await API.get('/api/specs');
+        await reconcileCart(true);
+        if (JSON.stringify(cart) !== previous) {
+            toast('购物车已更新，请核对商品、规格和金额后再提交', true);
+            return;
+        }
         const order = await API.post('/api/orders', body);
         cart = [];
         saveCart();
@@ -559,12 +611,14 @@ function showPay(order) {
         <div class="hint" style="margin-top:0">这是模拟支付，不接真实支付接口，点一下就算付好了。</div>
         <div class="modal-footer">
             <button class="btn" onclick="closeModal('pay-modal')">稍后支付</button>
-            <button class="btn primary" onclick="doPay(${order.id})">模拟支付</button>
+            <button class="btn primary" onclick="doPay(${order.id}, this)">模拟支付</button>
         </div>`;
     openModal('pay-modal');
 }
 
-async function doPay(orderId) {
+async function doPay(orderId, button) {
+    if (button.disabled) return;
+    button.disabled = true;
     try {
         const paid = await API.post(`/api/orders/${orderId}/pay`);
         document.getElementById('pay-body').innerHTML = `
@@ -583,6 +637,12 @@ async function doPay(orderId) {
             </div>`;
     } catch (e) {
         toast(e.message, true);
+        if (e.status === 400) {
+            closeModal('pay-modal');
+            await loadOrders();
+        }
+    } finally {
+        button.disabled = false;
     }
 }
 
@@ -623,7 +683,14 @@ async function loadOrders() {
                 url += `&status=${orderStatus}`;
             }
             const data = await API.get(url);
-            const sig = JSON.stringify(data);
+            if (ordersAgain) continue;
+            const lastPage = Math.max(1, Math.ceil(data.total / 5));
+            if (orderPage > lastPage) {
+                orderPage = lastPage;
+                ordersAgain = true;
+                continue;
+            }
+            const sig = JSON.stringify({ data, orderPage, orderStatus });
             if (sig !== orderSignature) {
                 orderSignature = sig;
                 const box = document.getElementById('order-list');
@@ -647,6 +714,8 @@ async function loadOrders() {
                 }
             }
         } while (ordersAgain);
+    } catch (e) {
+        toast(e.message, true);
     } finally {
         ordersBusy = false;
     }
@@ -665,6 +734,9 @@ function orderCard(o) {
         actions.push(`<button class="btn sm" onclick="cancelOrder(${o.id})">取消订单</button>`);
     }
     if (o.status === 'PAID' && !o.cancelRequest) {
+        if (o.cancelRequestTime) {
+            actions.push('<span class="muted">上次取消申请被拒绝</span>');
+        }
         actions.push(`<button class="btn sm" onclick="applyCancel(${o.id})">申请取消</button>`);
     }
     if (o.status === 'PAID' && o.cancelRequest) {

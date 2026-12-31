@@ -4,11 +4,13 @@
     try {
         const me = await API.get('/api/auth/me');
         if (me) {
-            location.href = homeOf(me.role);
+            location.replace(homeOf(me.role));
             return;
         }
     } catch (e) {
-        // 401 说明没登录，留在登录页
+        // 如果是切换账号，提示留给新账号的主页显示。
+        if (e.status === 401) showLoginNotice();
+        else toast(e.message, true);
     }
 })();
 
@@ -27,12 +29,13 @@ async function login() {
         return;
     }
     const btn = document.getElementById('btn-login');
+    if (btn.disabled) return;
     btn.disabled = true;
     try {
         const me = await API.post('/api/auth/login', { username, password });
         toast('登录成功，正在进入' + (ROLE_TEXT[me.role] || ''));
         setTimeout(() => {
-            location.href = homeOf(me.role);
+            location.replace(homeOf(me.role));
         }, 300);
     } catch (e) {
         toast(e.message, true);
@@ -50,6 +53,7 @@ async function register() {
         return;
     }
     const btn = document.getElementById('btn-register');
+    if (btn.disabled) return;
     btn.disabled = true;
     try {
         await API.post('/api/auth/register', { username, password, nickname, phone });
@@ -57,7 +61,7 @@ async function register() {
         const me = await API.post('/api/auth/login', { username, password });
         toast('注册成功');
         setTimeout(() => {
-            location.href = homeOf(me.role);
+            location.replace(homeOf(me.role));
         }, 300);
     } catch (e) {
         toast(e.message, true);

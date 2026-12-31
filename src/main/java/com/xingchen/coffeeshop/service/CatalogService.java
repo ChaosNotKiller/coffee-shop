@@ -40,6 +40,10 @@ public class CatalogService {
 
 
 
+    public List<Category> listOnSaleCategories() {
+        return categoryMapper.listOnSale();
+    }
+
     public List<SpecGroup> listSpecs() {
         List<SpecGroup> groups = specMapper.listGroups();
         List<SpecOption> options = specMapper.listAllOptions();
@@ -49,11 +53,11 @@ public class CatalogService {
         for (SpecGroup group : groups) {
             List<SpecOption> list = new ArrayList<>(byGroup.getOrDefault(group.getId(), List.of()));
             // 只把启用中的选项给顾客看
-            list.removeIf(o -> o.getEnabled() == null || o.getEnabled() == 0);
+            list.removeIf(o -> !Integer.valueOf(1).equals(o.getEnabled()));
             list.sort(Comparator.comparing(SpecOption::getSort, Comparator.nullsLast(Integer::compareTo)));
             group.setOptions(list);
         }
-        return groups;
+        return groups.stream().filter(g -> !g.getOptions().isEmpty()).toList();
     }
 
     public List<SpecGroup> listSpecsForAdmin() {
@@ -73,8 +77,9 @@ public class CatalogService {
         if (label == null || label.trim().isEmpty()) {
             throw new BizException("规格名称不能为空");
         }
-        if (extraPrice == null || extraPrice.compareTo(BigDecimal.ZERO) < 0) {
-            throw new BizException("加价不能是负数");
+        checkOption(label, extraPrice);
+        if (enabled != null && enabled != 0 && enabled != 1) {
+            throw new BizException("请选择启用或停用");
         }
         specMapper.updateOption(id, label.trim(), extraPrice, enabled == null ? 1 : enabled);
     }
@@ -87,9 +92,7 @@ public class CatalogService {
         if (label == null || label.trim().isEmpty()) {
             throw new BizException("规格名称不能为空");
         }
-        if (extraPrice != null && extraPrice.compareTo(BigDecimal.ZERO) < 0) {
-            throw new BizException("加价不能是负数");
-        }
+        checkOption(label, extraPrice == null ? BigDecimal.ZERO : extraPrice);
         SpecOption option = new SpecOption();
         option.setGroupId(groupId);
         option.setLabel(label.trim());
@@ -100,14 +103,14 @@ public class CatalogService {
     }
 
     public PageResult<Product> pageForCustomer(Long categoryId, String keyword, int page, int size) {
-        int offset = (page - 1) * size;
+        int offset = PageResult.offset(page, size);
         List<Product> list = productMapper.page("ON", categoryId, keyword, offset, size);
         long total = productMapper.count("ON", categoryId, keyword);
         return PageResult.of(total, list);
     }
 
     public PageResult<Product> pageForAdmin(Long categoryId, String keyword, String status, int page, int size) {
-        int offset = (page - 1) * size;
+        int offset = PageResult.offset(page, size);
         List<Product> list = productMapper.page(status, categoryId, keyword, offset, size);
         long total = productMapper.count(status, categoryId, keyword);
         return PageResult.of(total, list);
@@ -135,7 +138,9 @@ public class CatalogService {
         }
         checkProduct(form);
         form.setSort(form.getSort() == null ? 0 : form.getSort());
-        productMapper.update(form);
+        if (productMapper.update(form) == 0) {
+            throw new BizException("商品不存在，请刷新商品列表");
+        }
     }
 
     public void changeStatus(Long id, String status) {
@@ -162,6 +167,20 @@ public class CatalogService {
         }
     }
 
+    private void checkOption(String label, BigDecimal price) {
+        if (label.trim().length() > 50) {
+            throw new BizException("规格名称最多 50 字");
+        }
+        checkPrice(price);
+    }
+
+    private void checkPrice(BigDecimal price) {
+        if (price == null || price.signum() < 0 || price.compareTo(new BigDecimal("99999999.99")) > 0
+                || price.stripTrailingZeros().scale() > 2) {
+            throw new BizException("金额必须在 0 到 99999999.99 之间，最多两位小数");
+        }
+    }
+
     private void checkProduct(Product form) {
         if (form.getCategoryId() == null) {
             throw new BizException("请选择分类");
@@ -174,9 +193,12 @@ public class CatalogService {
         if (form.getName() == null || form.getName().trim().isEmpty()) {
             throw new BizException("商品名称不能为空");
         }
-        if (form.getBasePrice() == null || form.getBasePrice().compareTo(BigDecimal.ZERO) < 0) {
-            throw new BizException("基础价格不能为空或负数");
+        if (form.getName().trim().length() > 80
+                || (form.getDescription() != null && form.getDescription().length() > 255)
+                || (form.getImageUrl() != null && form.getImageUrl().length() > 255)) {
+            throw new BizException("商品名最多 80 字，简介和图片地址各最多 255 字");
         }
+        checkPrice(form.getBasePrice());
         form.setName(form.getName().trim());
     }
 }

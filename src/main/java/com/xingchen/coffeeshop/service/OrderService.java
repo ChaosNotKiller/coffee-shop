@@ -83,8 +83,11 @@ public class OrderService {
     }
 
     public Order previewOrder(OrderCreateRequest req) {
-        if (req.getItems() == null || req.getItems().isEmpty()) {
+        if (req == null || req.getItems() == null || req.getItems().isEmpty()) {
             throw new BizException("购物车是空的");
+        }
+        if (req.getRemark() != null && req.getRemark().codePointCount(0, req.getRemark().length()) > 255) {
+            throw new BizException("备注最多 255 个字");
         }
         if (req.getItems().size() > 20) {
             throw new BizException("一次最多点 20 种商品");
@@ -103,7 +106,7 @@ public class OrderService {
         BigDecimal total = BigDecimal.ZERO;
 
         for (OrderCreateRequest.Item reqItem : req.getItems()) {
-            if (reqItem.getProductId() == null) {
+            if (reqItem == null || reqItem.getProductId() == null) {
                 throw new BizException("商品参数不完整");
             }
             if (reqItem.getQuantity() == null || reqItem.getQuantity() < 1 || reqItem.getQuantity() > 99) {
@@ -123,6 +126,9 @@ public class OrderService {
             Map<Long, SpecOption> selectedByGroup = new LinkedHashMap<>();
             BigDecimal extra = BigDecimal.ZERO;
             for (Long optionId : optionIds) {
+                if (optionId == null || optionId < 1) {
+                    throw new BizException("无效的规格选项");
+                }
                 SpecOption option = findOption(optionId);
                 if (!enabledOptionIdsByGroup.getOrDefault(option.getGroupId(), Set.of()).contains(option.getId())) {
                     throw new BizException("规格「" + option.getLabel() + "」已停用");
@@ -165,6 +171,9 @@ public class OrderService {
             total = total.add(subtotal);
         }
 
+        if (total.compareTo(new BigDecimal("99999999.99")) > 0) {
+            throw new BizException("订单金额过大，请减少数量后重试");
+        }
         Order order = new Order();
         order.setTotalAmount(total);
         order.setRemark(req.getRemark());
@@ -211,7 +220,8 @@ public class OrderService {
         return order;
     }
 
-    public Order pay(Long userId, Long orderId) {
+    // 这是单实例自提店。查最大取餐号与更新订单需要串行，避免两人拿到同一个号。
+    public synchronized Order pay(Long userId, Long orderId) {
         Order order = getOwnedOrder(userId, orderId);
         if (!Order.UNPAID.equals(order.getStatus())) {
             throw new BizException("当前订单状态不能支付");
@@ -221,9 +231,10 @@ public class OrderService {
             throw new BizException("订单已超过 15 分钟未支付，已自动取消");
         }
 
-        LocalDate today = LocalDate.now();
-        String pickupNo = String.format("%03d", orderMapper.countPickupNo(today) + 1);
-        int rows = orderMapper.pay(orderId, LocalDateTime.now(), pickupNo, today);
+        LocalDateTime paidAt = LocalDateTime.now();
+        LocalDate today = paidAt.toLocalDate();
+        String pickupNo = String.format("%03d", orderMapper.maxPickupNo(today) + 1);
+        int rows = orderMapper.pay(orderId, paidAt, pickupNo, today);
         if (rows == 0) {
             throw new BizException("支付失败，订单状态已变化，请刷新重试");
         }
@@ -258,7 +269,7 @@ public class OrderService {
 
     public void confirmCancel(Long orderId) {
         if (orderMapper.cancelPaid(orderId, LocalDateTime.now()) == 0) {
-            throw new BizException("只有已支付的订单可以取消");
+            throw new BizException("没有待处理的取消申请，请刷新订单");
         }
     }
     public void rejectCancel(Long orderId) {
@@ -268,7 +279,7 @@ public class OrderService {
     }
 
     public PageResult<Order> pageMyOrders(Long userId, String status, int page, int size) {
-        int offset = (page - 1) * size;
+        int offset = PageResult.offset(page, size);
         List<Order> list = orderMapper.pageByUser(userId, status, offset, size);
         list.forEach(o -> o.setItems(orderItemMapper.listByOrderId(o.getId())));
         return PageResult.of(orderMapper.countByUser(userId, status), list);
@@ -282,7 +293,7 @@ public class OrderService {
             dateStart = d.atStartOfDay();
             dateEnd = d.plusDays(1).atStartOfDay();
         }
-        int offset = (page - 1) * size;
+        int offset = PageResult.offset(page, size);
         List<Order> list = orderMapper.pageForAdmin(status, dateStart, dateEnd, keyword, offset, size);
         list.forEach(o -> o.setItems(orderItemMapper.listByOrderId(o.getId())));
         return PageResult.of(orderMapper.countForAdmin(status, dateStart, dateEnd, keyword), list);

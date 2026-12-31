@@ -17,6 +17,13 @@ public class PageResult<T> {
         this.list = list;
     }
 
+    public static int offset(int page, int size) {
+        if (page < 1 || size < 1 || (long) (page - 1) * size > Integer.MAX_VALUE) {
+            throw new BizException("页码和每页数量必须为正整数，页码不能过大");
+        }
+        return (page - 1) * size;
+    }
+
     public static <T> PageResult<T> of(long total, List<T> list) {
         return new PageResult<>(total, list);
     }

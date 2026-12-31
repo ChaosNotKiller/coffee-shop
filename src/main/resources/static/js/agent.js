@@ -1,6 +1,6 @@
 // 三端共用，变量只在这里生效，不改变原来的购物车或店员刷新定时器。
 (async function () {
-    const user = await API.request('/api/auth/me');
+    const user = await currentUser();
     if (!['CUSTOMER', 'STAFF', 'ADMIN'].includes(user.role)) {
         return;
     }
@@ -23,6 +23,7 @@
                 <button class="agent-close" aria-label="关闭 AI 助手">×</button>
             </header>
             <div class="agent-log" role="log" aria-live="polite"></div>
+            <div class="agent-shortcuts" aria-label="常用问题"></div>
             <form class="agent-form">
                 <textarea rows="2" maxlength="500" aria-label="聊天消息" placeholder="输入问题，回车发送"></textarea>
                 <button class="btn primary" type="submit">发送</button>
@@ -32,6 +33,20 @@
     document.body.appendChild(box);
 
     const open = box.querySelector('.agent-open');
+    // 手机屏幕上把入口放到固定栏，避免悬浮按钮挡住商品或后台的保存按钮。
+    const narrow = window.matchMedia('(max-width: 600px)');
+    function placeLauncher() {
+        if (!narrow.matches) {
+            box.prepend(open);
+        } else if (customer) {
+            document.querySelector('.cart-bar').append(open);
+        } else {
+            document.querySelector('.nav .user').before(open);
+        }
+    }
+    placeLauncher();
+    narrow.addEventListener('change', placeLauncher);
+
     const panel = box.querySelector('#agent-panel');
     const log = box.querySelector('.agent-log');
     const form = box.querySelector('form');
@@ -45,6 +60,37 @@
         element.textContent = text;
         parent.appendChild(element);
         return element;
+    }
+
+    // 快捷问题也走聊天接口，生成草稿和确认写单始终是两个操作。
+    const shortcuts = box.querySelector('.agent-shortcuts');
+    function shortcut(label, message) {
+        const button = add(shortcuts, 'button', 'btn sm', label);
+        button.type = 'button';
+        button.onclick = () => {
+            if (busy) return;
+            const typed = input.value.trim();
+            if (typed && label !== '生成草稿') {
+                input.focus();
+                toast('请先发送或清空正在编辑的消息', true);
+                return;
+            }
+            const question = typed ? typed + '\n' + message : message;
+            if (question.length > input.maxLength) {
+                toast('消息太长，请精简后再生成草稿', true);
+                return;
+            }
+            input.value = question;
+            form.requestSubmit();
+        };
+    }
+    shortcut('看菜单', '请列出本店上架商品和价格。');
+    if (customer) {
+        shortcut('我的订单', '请查我最近的订单、状态和金额。');
+        shortcut('生成草稿', '请调用草稿工具，按我选好的商品、数量和规格直接生成可确认的订单草稿，缺项再问我。');
+    } else {
+        shortcut('待接单', '请查询状态为 PAID 的订单，告诉我待接单数量和取餐号。');
+        shortcut('制作中', '请查询正在制作的订单。');
     }
 
     function say(text, cls = '') {
@@ -68,6 +114,7 @@
     function setBusy(value) {
         busy = value;
         send.disabled = value;
+        shortcuts.querySelectorAll('button').forEach(button => button.disabled = value);
         input.readOnly = value;
         if (confirmButton) {
             confirmButton.disabled = value;
@@ -135,12 +182,14 @@
         try {
             const result = await API.request('/api/agent/chat', { method: 'POST', body: { message } });
             pending.remove();
-            say(result.reply);
+            // 模型偶尔会用星号加粗，去掉标记后仍按纯文本显示。
+            say(result.reply.replace(/\*\*([^*\n]+)\*\*/g, '$1'));
             if (customer && result.draft) {
                 showDraft(result.draft);
             }
         } catch (e) {
             pending.remove();
+            input.value = message;
             say(e.message, 'agent-error');
         } finally {
             setBusy(false);

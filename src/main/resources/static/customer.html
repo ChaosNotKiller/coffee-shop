@@ -6,7 +6,7 @@
     <title>顾客端 - 咖啡点单系统</title>
     <link rel="stylesheet" href="/css/app.css">
 </head>
-<body>
+<body class="customer-page">
 <nav class="nav">
     <div class="brand">☕ 咖啡点单 <small>顾客端</small></div>
     <div class="tabs">
@@ -79,11 +79,11 @@
         <h3>修改个人资料</h3>
         <div class="field">
             <label>昵称</label>
-            <input id="profile-nickname">
+            <input id="profile-nickname" maxlength="50">
         </div>
         <div class="field">
             <label>手机号</label>
-            <input id="profile-phone">
+            <input id="profile-phone" maxlength="20">
         </div>
         <div class="modal-footer">
             <button class="btn" onclick="closeModal('profile-modal')">取消</button>

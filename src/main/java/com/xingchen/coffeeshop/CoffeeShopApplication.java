@@ -9,8 +9,9 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class CoffeeShopApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(CoffeeShopApplication.class, args);
-        System.out.println("启动成功：http://localhost:8080/login.html");
+        var context = SpringApplication.run(CoffeeShopApplication.class, args);
+        String port = context.getEnvironment().getProperty("local.server.port");
+        System.out.println("启动成功：http://localhost:" + port + "/login.html");
     }
 
 }

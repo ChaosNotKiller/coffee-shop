@@ -3,6 +3,7 @@
    ============================================================ */
 let me = null;
 let loading = false;
+let refreshPending = false;
 
 (async function init() {
     me = await requireRole('STAFF');
@@ -14,6 +15,7 @@ let loading = false;
 
 async function refreshAll() {
     if (loading) {
+        refreshPending = true;
         return;
     }
     loading = true;
@@ -25,9 +27,13 @@ async function refreshAll() {
         ]);
         document.getElementById('last-refresh').textContent = '更新于 ' + new Date().toLocaleTimeString();
     } catch (e) {
-        console.error(e);
+        document.getElementById('last-refresh').textContent = '刷新失败，将自动重试';
     } finally {
         loading = false;
+        if (refreshPending) {
+            refreshPending = false;
+            refreshAll();
+        }
     }
 }
 
@@ -83,6 +89,7 @@ async function accept(id) {
         refreshAll();
     } catch (e) {
         toast(e.message, true);
+        refreshAll();
     }
 }
 
@@ -93,6 +100,7 @@ async function finish(id) {
         refreshAll();
     } catch (e) {
         toast(e.message, true);
+        refreshAll();
     }
 }
 
@@ -106,11 +114,12 @@ async function confirmCancel(id) {
         refreshAll();
     } catch (e) {
         toast(e.message, true);
+        refreshAll();
     }
 }
 
 async function rejectCancel(id) {
-    if (!confirm('确定拒绝取消申请，继续制作吗？')) {
+    if (!confirm('拒绝取消后订单会回到待接单，确定拒绝吗？')) {
         return;
     }
     try {
@@ -119,5 +128,6 @@ async function rejectCancel(id) {
         refreshAll();
     } catch (e) {
         toast(e.message, true);
+        refreshAll();
     }
 }

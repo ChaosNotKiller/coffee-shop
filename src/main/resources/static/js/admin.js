@@ -16,6 +16,42 @@ let usersCache = [];
 let orderPage = 1;
 const ORDER_SIZE = 8;
 
+// 小屏卡片复用表头文字，桌面仍显示原表格。
+function labelRows(section) {
+    document.querySelectorAll(section + ' table').forEach(table => {
+        const titles = Array.from(table.querySelectorAll('th'), th => th.textContent);
+        table.querySelectorAll('tbody tr').forEach(row => {
+            Array.from(row.cells).forEach((cell, i) => {
+                if (cell.colSpan === 1) cell.dataset.label = titles[i];
+            });
+        });
+    });
+}
+
+// 查询慢时只渲染最后一次结果，防止旧请求覆盖新筛选条件。
+const latestRequests = new Map();
+async function loadList(path, url) {
+    const request = API.get(url);
+    latestRequests.set(path, request);
+    try {
+        const result = await request;
+        return latestRequests.get(path) === request ? result : null;
+    } catch (e) {
+        if (latestRequests.get(path) === request) toast(e.message, true);
+        return null;
+    }
+}
+
+async function saveOnce(button, save) {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+        await save();
+    } finally {
+        button.disabled = false;
+    }
+}
+
 // ---------------- 初始化 ----------------
 (async function init() {
     me = await requireRole('ADMIN');
@@ -67,7 +103,13 @@ async function loadProducts() {
         url += `&status=${status}`;
     }
 
-    const data = await API.get(url);
+    const data = await loadList('products', url);
+    if (!data) return;
+    const lastPage = Math.max(1, Math.ceil(data.total / PRODUCT_SIZE));
+    if (productPage > lastPage) {
+        productPage = lastPage;
+        return loadProducts();
+    }
     const rows = document.getElementById('product-rows');
     rows.innerHTML = data.list.map(p => `
         <tr>
@@ -91,6 +133,7 @@ async function loadProducts() {
             </td>
         </tr>`).join('') || '<tr><td colspan="7" class="empty">没有商品</td></tr>';
 
+    labelRows('#view-products');
     renderPager(document.getElementById('product-pager'), data.total, productPage, PRODUCT_SIZE, (p) => {
         productPage = p;
         loadProducts();
@@ -102,7 +145,13 @@ async function openProductForm(id) {
     const title = document.getElementById('product-modal-title');
 
     if (id) {
-        const p = await API.get('/api/products/' + id);
+        let p;
+        try {
+            p = await API.get('/api/products/' + id);
+        } catch (e) {
+            toast(e.message, true);
+            return;
+        }
         title.textContent = '编辑商品：' + p.name;
         document.getElementById('f-name').value = p.name;
         document.getElementById('f-category').value = p.categoryId;
@@ -112,6 +161,7 @@ async function openProductForm(id) {
         document.getElementById('f-sort').value = p.sort || 0;
     } else {
         title.textContent = '新增商品';
+        document.getElementById('f-category').selectedIndex = 0;
         document.getElementById('f-name').value = '';
         document.getElementById('f-price').value = '';
         document.getElementById('f-desc').value = '';
@@ -122,6 +172,12 @@ async function openProductForm(id) {
 }
 
 async function saveProduct() {
+    const price = document.getElementById('f-price');
+    if (!price.value.trim() || !price.checkValidity()) {
+        toast('请填写有效价格，不能为负数，最多两位小数', true);
+        price.focus();
+        return;
+    }
     const body = {
         categoryId: Number(document.getElementById('f-category').value),
         name: document.getElementById('f-name').value.trim(),
@@ -132,10 +188,6 @@ async function saveProduct() {
     };
     if (!body.name) {
         toast('商品名称不能为空', true);
-        return;
-    }
-    if (!body.basePrice && body.basePrice !== 0) {
-        toast('请填写价格', true);
         return;
     }
     try {
@@ -178,7 +230,8 @@ async function deleteProduct(id) {
 
 // ==================== 规格管理 ====================
 async function loadSpecs() {
-    const groups = await API.get('/api/admin/specs');
+    const groups = await loadList('specs', '/api/admin/specs');
+    if (!groups) return;
     document.getElementById('spec-groups').innerHTML = groups.map(g => `
         <div class="panel">
             <div class="row" style="margin-bottom:10px">
@@ -198,7 +251,7 @@ async function loadSpecs() {
                 <tbody>
                 ${g.options.map(o => `
                     <tr>
-                        <td><input id="opt-label-${o.id}" value="${esc(o.label)}" style="width:150px"></td>
+                        <td><input id="opt-label-${o.id}" maxlength="50" value="${esc(o.label)}" style="width:150px"></td>
                         <td><input id="opt-price-${o.id}" type="number" step="0.01" min="0"
                                    value="${money(o.extraPrice)}" style="width:100px"></td>
                         <td>
@@ -207,18 +260,19 @@ async function loadSpecs() {
                                 <option value="0" ${o.enabled === 0 ? 'selected' : ''}>停用</option>
                             </select>
                         </td>
-                        <td><button class="btn sm primary" onclick="saveSpecOption(${o.id})">保存</button></td>
+                        <td><button class="btn sm primary" onclick="saveOnce(this, () => saveSpecOption(${o.id}))">保存</button></td>
                     </tr>`).join('')}
                 <tr>
-                    <td><input id="new-label-${g.id}" placeholder="新选项名称，例如：超大杯" style="width:100%"></td>
+                    <td><input id="new-label-${g.id}" maxlength="50" placeholder="新选项名称，例如：超大杯" style="width:100%"></td>
                     <td><input id="new-price-${g.id}" type="number" step="0.01" min="0" value="0" style="width:100px"></td>
                     <td colspan="2">
-                        <button class="btn sm" onclick="addSpecOption(${g.id})">+ 新增选项</button>
+                        <button class="btn sm" onclick="saveOnce(this, () => addSpecOption(${g.id}))">+ 新增选项</button>
                     </td>
                 </tr>
                 </tbody>
             </table>
         </div>`).join('');
+    labelRows('#view-specs');
 }
 
 async function saveSpecOption(id) {
@@ -268,12 +322,13 @@ async function loadUsers() {
     if (role) {
         url += `&role=${role}`;
     }
-    const data = await API.get(url);
+    const data = await loadList('users', url);
+    if (!data) return;
     usersCache = data.list;
 
     const roleBadge = r => {
         const cls = r === 'ADMIN' ? 'PAID' : (r === 'STAFF' ? 'MAKING' : 'DONE');
-        return `<span class="badge ${cls}">${ROLE_TEXT[r] || r}</span>`;
+        return `<span class="badge ${cls}">${esc(ROLE_TEXT[r] || r)}</span>`;
     };
 
     function userActions(u) {
@@ -302,6 +357,7 @@ async function loadUsers() {
             <td>${userActions(u)}</td>
         </tr>`).join('') || '<tr><td colspan="8" class="empty">没有账号</td></tr>';
 
+    labelRows('#view-users');
     renderPager(document.getElementById('user-pager'), data.total, userPage, USER_SIZE, (p) => {
         userPage = p;
         loadUsers();
@@ -428,7 +484,8 @@ async function loadOrders() {
         url += `&keyword=${encodeURIComponent(keyword)}`;
     }
 
-    const data = await API.get(url);
+    const data = await loadList('orders', url);
+    if (!data) return;
     document.getElementById('order-rows').innerHTML = data.list.map(o => `
         <tr>
             <td>${esc(o.orderNo)}</td>
@@ -440,6 +497,7 @@ async function loadOrders() {
             <td><button class="btn sm" onclick="showOrderDetail(${o.id})">详情</button></td>
         </tr>`).join('') || '<tr><td colspan="7" class="empty">没有订单</td></tr>';
 
+    labelRows('#view-orders');
     renderPager(document.getElementById('order-pager'), data.total, orderPage, ORDER_SIZE, (p) => {
         orderPage = p;
         loadOrders();
@@ -447,8 +505,17 @@ async function loadOrders() {
 }
 
 async function showOrderDetail(id) {
-    const order = await API.get('/api/admin/orders/' + id);
+    const order = await loadList('detail', '/api/admin/orders/' + id);
+    if (!order) return;
     document.getElementById('detail-body').innerHTML = orderDetailHtml(order) +
         `<div class="modal-footer"><button class="btn" onclick="closeModal('detail-modal')">关闭</button></div>`;
     openModal('detail-modal');
+}
+
+
+// 三个查询区均可直接按回车查询。
+for (const [id, search] of [['p-keyword', searchProducts], ['u-keyword', searchUsers], ['o-keyword', searchOrders]]) {
+    document.getElementById(id).addEventListener('keydown', event => {
+        if (event.key === 'Enter' && !event.isComposing) search();
+    });
 }

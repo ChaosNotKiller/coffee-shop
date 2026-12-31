@@ -24,8 +24,8 @@ public class CatalogController {
     }
 
     @GetMapping("/categories")
-    public Result<List<Category>> categories() {
-        return Result.ok(catalogService.listCategories());
+    public Result<List<Category>> categories(@RequestParam(defaultValue = "false") boolean onSale) {
+        return Result.ok(onSale ? catalogService.listOnSaleCategories() : catalogService.listCategories());
     }
 
     @GetMapping("/specs")
