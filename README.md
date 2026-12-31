@@ -155,7 +155,7 @@ chmod +x start.sh
 ./start.sh
 ```
 
-`start.bat` 会先读取环境变量（数据库变量和 AI 的三个变量都可以在脚本顶部同一处设置默认值，也可提前用系统环境变量覆盖；AI 变量含义见下面「配置 AI 助手」），再从 `pom.xml` 读取项目版本号（当前为 `v2.5.1`），优先启动版本一致的 `target\coffee-shop-<版本>.jar`，避免 `target` 里同时留有旧版本 jar 时误启动旧包；对应版本的 jar 不存在时会尝试执行 `mvn -q -DskipTests package` 重新打包，如果本机没有安装 Maven 则会提示先用 IDEA 的 Maven 面板执行 `package`。启动前会打印当前数据库连接和 AI 配置状态（只显示 Key 是否已配置，不打印 Key 内容）。`start.sh` 仍按修改时间选择 `target` 下最新的 jar。
+`start.bat` 会先读取环境变量（数据库变量和 AI 的三个变量都可以在脚本顶部同一处设置默认值，也可提前用系统环境变量覆盖；AI 变量含义见下面「配置 AI 助手」），再从 `pom.xml` 读取项目版本号（当前为 `v2.5.2`），优先启动版本一致的 `target\coffee-shop-<版本>.jar`，避免 `target` 里同时留有旧版本 jar 时误启动旧包；对应版本的 jar 不存在时会尝试执行 `mvn -q -DskipTests package` 重新打包，如果本机没有安装 Maven 则会提示先用 IDEA 的 Maven 面板执行 `package`。启动前会打印当前数据库连接和 AI 配置状态（只显示 Key 是否已配置，不打印 Key 内容）。`start.sh` 仍按修改时间选择 `target` 下最新的 jar。
 
 注意脚本不会自动检测源码是否改动，同一版本改完代码后请先在 IDEA 里重新打包（或命令行执行 `mvn clean package`），再运行脚本。连接信息不同时，先设置环境变量再运行：
 
@@ -201,7 +201,7 @@ mvn spring-boot:run
 **方式四：启动参数直接覆盖**
 
 ```bash
-java -jar target/coffee-shop-v2.5.1.jar \
+java -jar target/coffee-shop-v2.5.2.jar \
   --spring.datasource.url="jdbc:mysql://192.168.1.10:3306/coffee_shop?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true" \
   --spring.datasource.username=root \
   --spring.datasource.password=你的MySQL密码
@@ -280,10 +280,10 @@ mvn spring-boot:run
 
 ```bash
 mvn clean package
-java -jar target/coffee-shop-v2.5.1.jar
+java -jar target/coffee-shop-v2.5.2.jar
 ```
 
-jar 文件名由 `pom.xml` 中的 `<artifactId>` 和 `<version>` 决定，当前为 `coffee-shop-v2.5.1.jar`。
+jar 文件名由 `pom.xml` 中的 `<artifactId>` 和 `<version>` 决定，当前为 `coffee-shop-v2.5.2.jar`。
 
 启动成功后访问：<http://localhost:8080/>
 
@@ -434,6 +434,7 @@ jar 文件名由 `pom.xml` 中的 `<artifactId>` 和 `<version>` 决定，当前
 - 选做/扩展：模拟支付、下单 15 分钟未支付自动取消、外键以及用户逻辑删除（有订单停用 无订单关联则删除）；
 - 扩展（v2.5）：AI 点单助手，支持 OpenAI Chat Completions 兼容平台、工具调用、三角色权限（顾客生成草稿并手动确认下单，店员 / 管理员只读查询）；
 - 修复（v2.5.1）：并发支付取餐号不重复（支付串行并按当日最大取餐号加一）、跨标签页账号切换检测、只有顾客发起取消申请后店员才能确认取消、改价或下架后提交前要求核对或移出购物车；补充金额/字段长度/备注/页码/日期校验与友好提示，以及移动端、刷新和 AI 快捷提问等体验修复；
+- 修复（v2.5.2）：AI 助手回复支持 Markdown 排版（标题、加粗、列表和段落），回复内容先转义再渲染；
 - 未完成：支付记录及管理端按日期查询、部署上线、每日库存、优惠券、销售看板、图片上传、一键叫号。
 - 已知限制：AI 助手需要模型支持工具调用，当前为非流式一次性返回；模型偶尔只返回文字报价而没有生成草稿或答非所问属于已知情况，可重新提问或改用普通点单。
 

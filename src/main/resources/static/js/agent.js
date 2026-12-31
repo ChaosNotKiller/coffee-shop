@@ -9,7 +9,7 @@
     let confirmButton = null;
     const box = document.createElement('div');
     box.className = customer ? 'agent agent-customer' : 'agent';
-    // 这里只放固定的界面。消息、商品名、规格和备注都用 textContent 显示。
+    // 这里只放固定界面。仅模型回复允许下方受限的 Markdown 格式。
     box.innerHTML = `
         <button class="agent-open" aria-controls="agent-panel" aria-expanded="false">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -91,6 +91,57 @@
     } else {
         shortcut('待接单', '请查询状态为 PAID 的订单，告诉我待接单数量和取餐号。');
         shortcut('制作中', '请查询正在制作的订单。');
+    }
+
+    // 先转义整段文字，再插入固定标签。永远不从回复中读取 HTML 属性、网址或标签名。
+    function renderMarkdown(text) {
+        const lines = esc(text).replace(/\r\n?/g, '\n').split('\n');
+        const html = [];
+        let paragraph = [];
+        let list = '';
+
+        function flushParagraph() {
+            if (paragraph.length) {
+                html.push('<p>' + paragraph.join('<br>') + '</p>');
+                paragraph = [];
+            }
+        }
+        function closeList() {
+            if (list) html.push(list === 'ol' ? '</ol>' : '</ul>');
+            list = '';
+        }
+        for (const raw of lines) {
+            const line = raw.trim().replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+            const heading = line.match(/^(#{1,6})\s+(.+)$/);
+            const item = line.match(/^(-|\d+\.)\s+(.+)$/);
+            if (item) {
+                flushParagraph();
+                const type = item[1] === '-' ? 'ul' : 'ol';
+                if (type !== list) {
+                    closeList();
+                    list = type;
+                    html.push(list === 'ol' ? '<ol>' : '<ul>');
+                }
+                html.push('<li>' + item[2] + '</li>');
+                continue;
+            }
+            closeList();
+            if (!line || heading) flushParagraph();
+            if (heading) {
+                html.push(heading[1].length === 1 ? '<h3>' + heading[2] + '</h3>' : '<h4>' + heading[2] + '</h4>');
+            } else if (line) {
+                paragraph.push(line);
+            }
+        }
+        closeList();
+        flushParagraph();
+        return html.join('');
+    }
+
+    function showReply(text) {
+        const line = add(log, 'div', 'agent-line agent-reply', '');
+        line.innerHTML = renderMarkdown(text);
+        return line;
     }
 
     function say(text, cls = '') {
@@ -182,11 +233,13 @@
         try {
             const result = await API.request('/api/agent/chat', { method: 'POST', body: { message } });
             pending.remove();
-            // 模型偶尔会用星号加粗，去掉标记后仍按纯文本显示。
-            say(result.reply.replace(/\*\*([^*\n]+)\*\*/g, '$1'));
+            const reply = showReply(result.reply);
             if (customer && result.draft) {
                 showDraft(result.draft);
             }
+            // 普通回复从开头读，带草稿时先展示选择按钮。
+            const top = reply.getBoundingClientRect().top - log.getBoundingClientRect().top + log.scrollTop;
+            log.scrollTop = result.draft ? log.scrollHeight : Math.max(0, top - 12);
         } catch (e) {
             pending.remove();
             input.value = message;

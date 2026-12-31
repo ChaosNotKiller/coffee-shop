@@ -1200,3 +1200,47 @@ td img {
 .agent-shortcuts .btn:hover {
     background: var(--cream);
 }
+
+.agent-reply {
+    white-space: normal;
+    line-height: 1.7;
+    padding: 12px 15px;
+    border: 1px solid #ece3d8;
+    box-shadow: 0 2px 4px #4a322706;
+}
+.agent-reply :is(h3,h4,p,ul,ol) {
+    margin: 0;
+}
+.agent-line.agent-reply > * + * {
+    margin-top: 9px;
+}
+.agent-reply :is(h3,h4) {
+    color: var(--brown-dark);
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.45;
+}
+.agent-reply h3 {
+    font-size: 16px;
+    padding-bottom: 7px;
+    border-bottom: 1px solid var(--border);
+}
+.agent-reply strong {
+    font-weight: 700;
+    color: #593522;
+}
+.agent-reply :is(ul,ol) {
+    padding-left: 1.45em;
+}
+.agent-reply li {
+    padding-left: 2px;
+}
+.agent-reply li + li { margin-top: 5px; }
+.agent-reply li::marker {
+    font-weight: 600;
+    color: #98603b;
+}
+
+@media (max-width: 400px) {
+    .agent-reply { max-width: 98%; }
+}
