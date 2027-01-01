@@ -6,7 +6,7 @@
     }
     const customer = user.role === 'CUSTOMER';
     let busy = false;
-    let confirmButton = null;
+    let activeCard = null;
     const box = document.createElement('div');
     box.className = customer ? 'agent agent-customer' : 'agent';
     // 这里只放固定界面。仅模型回复允许下方受限的 Markdown 格式。
@@ -19,7 +19,7 @@
             </svg>AI 助手
         </button>
         <aside id="agent-panel" aria-label="店内 AI 助手" hidden>
-            <header><strong>AI 助手</strong><span class="agent-mode"></span>
+            <header><strong>AI 助手</strong>
                 <button class="agent-close" aria-label="关闭 AI 助手">×</button>
             </header>
             <div class="agent-log" role="log" aria-live="polite"></div>
@@ -33,26 +33,11 @@
     document.body.appendChild(box);
 
     const open = box.querySelector('.agent-open');
-    // 手机屏幕上把入口放到固定栏，避免悬浮按钮挡住商品或后台的保存按钮。
-    const narrow = window.matchMedia('(max-width: 600px)');
-    function placeLauncher() {
-        if (!narrow.matches) {
-            box.prepend(open);
-        } else if (customer) {
-            document.querySelector('.cart-bar').append(open);
-        } else {
-            document.querySelector('.nav .user').before(open);
-        }
-    }
-    placeLauncher();
-    narrow.addEventListener('change', placeLauncher);
-
     const panel = box.querySelector('#agent-panel');
     const log = box.querySelector('.agent-log');
     const form = box.querySelector('form');
     const input = box.querySelector('textarea');
     const send = form.querySelector('button');
-    box.querySelector('.agent-mode').textContent = customer ? '点单与查询' : '只读问答';
 
     function add(parent, tag, cls, text) {
         const element = document.createElement(tag);
@@ -86,8 +71,9 @@
     }
     shortcut('看菜单', '请列出本店上架商品和价格。');
     if (customer) {
+        shortcut('推荐一杯', '推荐一杯');
         shortcut('我的订单', '请查我最近的订单、状态和金额。');
-        shortcut('生成草稿', '请调用草稿工具，按我选好的商品、数量和规格直接生成可确认的订单草稿，缺项再问我。');
+        shortcut('生成草稿', '请按我表达的商品、口味和选择意愿生成待确认的订单草稿。');
     } else {
         shortcut('待接单', '请查询状态为 PAID 的订单，告诉我待接单数量和取餐号。');
         shortcut('制作中', '请查询正在制作的订单。');
@@ -150,6 +136,45 @@
         return line;
     }
 
+    // 默认停在右下角。当前位置会挡住“保存”等操作时，只挪动入口，不移动抽屉和页面。
+    function placeLauncher() {
+        if (open.hidden) return;
+        const anchor = box.getBoundingClientRect();
+        const controls = Array.from(document.querySelectorAll('main button, main input, main select, main .chip, main .price, #product-rows td:nth-child(4), main .badge'))
+            .map(el => el.getBoundingClientRect())
+            .filter(r => r.width && r.top < anchor.bottom + 4 && r.bottom > anchor.top - 200)
+            .sort((a, b) => b.right - a.right);
+        // 尝试底部和每个控件的上沿，选最靠近右下角、且能完整放下按钮的空位。
+        let best = null;
+        const positions = [anchor.top, ...controls.map(r => r.top - anchor.height - 4)];
+        for (const top of positions) {
+            if (top > anchor.top || top < 56) continue;
+            let right = anchor.right;
+            for (const r of controls) {
+                if (r.bottom <= top - 4 || r.top >= top + anchor.height + 4) continue;
+                if (r.left < right + 6 && r.right > right - anchor.width - 6) right = r.left - 8;
+            }
+            if (right - anchor.width < 10) continue;
+            const distance = anchor.top - top + (anchor.right - right) * 1.5;
+            if (!best || distance < best.distance) best = { right, top, distance };
+            if (!distance) break;
+        }
+        open.style.transform = best
+            ? `translate(${best.right - anchor.right}px, ${best.top - anchor.top}px)` : '';
+    }
+
+    let positionFrame;
+    function queuePosition() {
+        cancelAnimationFrame(positionFrame);
+        positionFrame = requestAnimationFrame(placeLauncher);
+    }
+    window.addEventListener('resize', queuePosition);
+    document.addEventListener('scroll', queuePosition, true);
+    new MutationObserver(queuePosition).observe(document.querySelector('main'), {
+        childList: true, subtree: true, attributes: true, attributeFilter: ['style']
+    });
+    queuePosition();
+
     function show(visible) {
         open.hidden = visible;
         open.setAttribute('aria-expanded', String(visible));
@@ -158,6 +183,7 @@
             log.scrollTop = log.scrollHeight;
             input.focus();
         } else {
+            placeLauncher();
             open.focus();
         }
     }
@@ -167,16 +193,27 @@
         send.disabled = value;
         shortcuts.querySelectorAll('button').forEach(button => button.disabled = value);
         input.readOnly = value;
-        if (confirmButton) {
-            confirmButton.disabled = value;
+        if (activeCard) {
+            activeCard.querySelectorAll('button').forEach(button => button.disabled = value);
         }
     }
 
+    function finishCard(card, title) {
+        card.querySelector('strong').textContent = title;
+        card.querySelector('.agent-decision').remove();
+        activeCard = null;
+    }
+
+    function retireDraft() {
+        if (!activeCard) return;
+        activeCard.classList.add('agent-retired');
+        finishCard(activeCard, '旧草稿 · 已失效');
+    }
+
     function showDraft(draft) {
-        if (confirmButton) {
-            confirmButton.replaceWith('已有新草稿，请核对最新一份。');
-        }
+        retireDraft();
         const card = add(log, 'section', 'agent-draft', '');
+        activeCard = card;
         add(card, 'strong', '', '订单草稿 · 尚未下单');
         for (const item of draft.items) {
             const line = add(card, 'div', 'agent-item', '');
@@ -188,18 +225,70 @@
             add(card, 'div', 'agent-remark', '备注　' + draft.remark);
         }
         add(card, 'b', 'agent-amount', '预估合计　¥' + money(draft.totalAmount));
-        confirmButton = add(card, 'button', 'btn primary', '确认下单');
-        confirmButton.disabled = busy;
-        confirmButton.onclick = () => confirmDraft(draft, card);
+        const decision = add(card, 'div', 'agent-decision', '');
+        const question = add(decision, 'p', '', '加入购物车一起结算，还是新开一单？');
+        const choices = add(decision, 'div', 'agent-actions', '');
+        const cartButton = add(choices, 'button', 'btn primary', '加入购物车');
+        const separate = add(choices, 'button', 'btn', '新开一单');
+        const confirmation = add(decision, 'div', 'agent-actions', '');
+        const back = add(confirmation, 'button', 'btn', '返回选择');
+        const confirm = add(confirmation, 'button', 'btn primary', '确认下单');
+        confirmation.hidden = true;
+        let readyTimer;
+
+        // 选择新单只切换卡片，必须再次由本人确认才能发出下单请求。
+        separate.onclick = () => {
+            if (busy || activeCard !== card) return;
+            question.textContent = '只提交这份草稿，购物车里的商品和备注会保留。';
+            choices.hidden = true;
+            confirmation.hidden = false;
+            // 防止双击“新开一单”时，第二下正好落到刚出现的确认按钮。
+            confirm.disabled = true;
+            readyTimer = setTimeout(() => {
+                if (activeCard === card && !busy) confirm.disabled = false;
+            }, 500);
+            back.focus();
+            log.scrollTop = log.scrollHeight;
+        };
+        back.onclick = () => {
+            if (busy || activeCard !== card) return;
+            question.textContent = '加入购物车一起结算，还是新开一单？';
+            clearTimeout(readyTimer);
+            confirmation.hidden = true;
+            choices.hidden = false;
+            separate.focus();
+        };
+        cartButton.onclick = () => addDraft(draft, card, cartButton);
+        confirm.onclick = () => confirmDraft(draft, card, confirm);
         log.scrollTop = log.scrollHeight;
     }
 
-    async function confirmDraft(draft, card) {
-        if (busy || !customer || !confirmButton) {
-            return;
-        }
+    async function addDraft(draft, card, button) {
+        if (busy || !customer || activeCard !== card) return;
         setBusy(true);
-        confirmButton.textContent = '提交中…';
+        button.textContent = '加入中…';
+        try {
+            const count = await addAgentDraftToCart(draft);
+            finishCard(card, '已加入购物车 · 尚未下单');
+            const line = say('已加入 ' + count + ' 杯，可继续点单或在购物车核对后一起结算。');
+            const view = add(line, 'button', 'btn sm agent-cart-link', '查看购物车');
+            view.onclick = () => {
+                show(false);
+                openCart();
+            };
+            log.scrollTop = log.scrollHeight;
+        } catch (e) {
+            button.textContent = '加入购物车';
+            say(e.message, 'agent-error');
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    async function confirmDraft(draft, card, button) {
+        if (busy || !customer || activeCard !== card || button.disabled || button.closest('[hidden]')) return;
+        setBusy(true);
+        button.textContent = '提交中…';
         try {
             const items = draft.items.map(item => ({
                 productId: item.productId, quantity: item.quantity, specOptionIds: item.specOptionIds
@@ -207,14 +296,12 @@
             const order = await API.request('/api/agent/orders/confirm', {
                 method: 'POST', body: { remark: draft.remark, items }
             });
-            confirmButton.remove();
-            confirmButton = null;
-            card.querySelector('strong').textContent = '已下单 · 待支付';
+            finishCard(card, '已单独下单 · 待支付');
             say('订单 ' + order.orderNo + ' 已生成，实际金额 ¥' + money(order.totalAmount)
                 + '。请到「我的订单」手动模拟支付。');
         } catch (e) {
+            button.textContent = '确认下单';
             say(e.message, 'agent-error');
-            confirmButton.textContent = '确认下单';
         } finally {
             setBusy(false);
         }
@@ -225,6 +312,10 @@
         const message = input.value.trim();
         if (busy || !message) {
             return;
+        }
+        // 顾客明确不要上一杯时，即使后续需要追问，也不再让旧按钮提交。
+        if (customer && /不要这杯|换成|换一杯|换一个|改成|改为/.test(message)) {
+            retireDraft();
         }
         setBusy(true);
         say(message, 'agent-mine');
@@ -257,13 +348,13 @@
             form.requestSubmit();
         }
     };
-    open.onclick = () => show(true);
+    open.onclick = () => show(panel.hidden);
     box.querySelector('.agent-close').onclick = () => show(false);
     panel.onkeydown = event => {
         if (event.key === 'Escape') {
             show(false);
         }
     };
-    say(customer ? '想喝点什么？可以问我菜单、规格和自己的订单。我会先列出草稿，等你确认再下单。'
+    say(customer ? '想喝点什么？试试“推荐一杯”。选好后，可以加入购物车一起结算，也可以新开一单。'
         : '可以查询商品、规格和权限内的订单。这里仅供查询，不能代客下单或修改订单。');
 })().catch(e => toast(e.message, true));

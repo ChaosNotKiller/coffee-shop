@@ -1,18 +1,18 @@
-/* ============================================================
-   连锁咖啡点单系统 —— 公共样式（三个端共用）
-   朴素为主，够用就行，考核不要求界面美观
-   ============================================================ */
+/* 三端共享基础样式和组件 */
 :root {
     --brown: #6f4e37;
     --brown-dark: #4a3227;
     --brown-light: #a67c52;
-    --cream: #f7f2ec;
+    --cream: #f7f4ef;
+    --radius: 12px;
+    --control-radius: 8px;
+    --gutter: 16px;
     --card: #ffffff;
     --text: #2d2621;
-    --muted: #8b7f75;
+    --muted: #75675c;
     --border: #e8e0d8;
-    --green: #2e8b57;
-    --orange: #d98324;
+    --green: #207047;
+    --orange: #92570d;
     --red: #c0392b;
     --blue: #2f6fb5;
 }
@@ -32,6 +32,18 @@ body {
 a {
     color: var(--brown);
 }
+
+button { font-family: inherit; }
+button:focus-visible, .chip:focus-visible {
+    outline: 2px solid var(--brown-light);
+    outline-offset: 2px;
+}
+.panel, .card, .order-card, .mini-order {
+    box-shadow: 0 2px 5px #4a322705;
+}
+.card, .mini-order, .order-card { min-width: 0; }
+.page { font-variant-numeric: tabular-nums; }
+.pager:empty { display: none; }
 
 /* ---------------- 顶部导航 ---------------- */
 .nav {
@@ -132,7 +144,7 @@ h2 {
 /* ---------------- 按钮 ---------------- */
 .btn {
     padding: 7px 16px;
-    border-radius: 6px;
+    border-radius: var(--control-radius);
     border: 1px solid var(--border);
     background: #fff;
     color: var(--text);
@@ -165,7 +177,7 @@ h2 {
 }
 
 .btn.sm {
-    padding: 3px 10px;
+    padding: 5px 10px;
     font-size: 12px;
 }
 
@@ -178,7 +190,7 @@ h2 {
 input, select, textarea {
     padding: 7px 10px;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--control-radius);
     font-size: 13px;
     font-family: inherit;
     background: #fff;
@@ -235,7 +247,7 @@ input:focus, select:focus, textarea:focus {
 .card {
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--radius);
     overflow: hidden;
     display: flex;
     flex-direction: column;
@@ -398,9 +410,9 @@ input:focus, select:focus, textarea:focus {
 .panel {
     background: #fff;
     border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 16px 18px;
-    margin-bottom: 16px;
+    border-radius: var(--radius);
+    padding: var(--gutter);
+    margin-bottom: var(--gutter);
 }
 
 table {
@@ -418,15 +430,15 @@ th, td {
 
 th {
     color: var(--muted);
-    font-weight: normal;
+    font-weight: 600;
     font-size: 12px;
-    background: #faf7f3;
+    background: #f7f4ef;
 }
 
 td img {
     width: 38px;
     height: 38px;
-    border-radius: 6px;
+    border-radius: var(--control-radius);
     object-fit: cover;
     vertical-align: middle;
 }
@@ -434,8 +446,10 @@ td img {
 /* ---------------- 状态标签 ---------------- */
 .badge {
     display: inline-block;
+    line-height: 1.6;
+    font-weight: 500;
     padding: 2px 9px;
-    border-radius: 10px;
+    border-radius: var(--radius);
     font-size: 12px;
     background: #eee;
     color: #555;
@@ -476,7 +490,7 @@ td img {
 .order-card {
     background: #fff;
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--radius);
     padding: 14px 16px;
     margin-bottom: 12px;
 }
@@ -550,7 +564,7 @@ td img {
 .column h4 .count {
     background: #fff;
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--radius);
     padding: 0 8px;
     font-size: 12px;
     color: var(--muted);
@@ -559,7 +573,7 @@ td img {
 .mini-order {
     background: #fff;
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--radius);
     padding: 12px;
     margin-bottom: 10px;
 }
@@ -603,7 +617,7 @@ td img {
     height: 30px;
     border: 1px solid var(--border);
     background: #fff;
-    border-radius: 6px;
+    border-radius: var(--control-radius);
     cursor: pointer;
 }
 
@@ -755,6 +769,7 @@ td img {
     position: fixed;
     right: 18px;
     bottom: var(--agent-bottom);
+    pointer-events: none;
     z-index: 40;
 }
 
@@ -774,11 +789,13 @@ td img {
 }
 
 .agent-open {
+    pointer-events: auto;
     display: flex;
     align-items: center;
     gap: 8px;
     padding: 12px 18px;
     border-radius: 24px;
+    white-space: nowrap;
     background: var(--brown);
     box-shadow: 0 4px 14px #4a322739;
     font-size: 14px;
@@ -790,10 +807,11 @@ td img {
 }
 
 #agent-panel {
+    pointer-events: auto;
     display: flex;
     flex-direction: column;
-    width: min(380px, calc(100vw - 36px));
-    height: min(560px, calc(100dvh - var(--agent-bottom) - 16px));
+    width: min(410px, calc(100vw - 36px));
+    height: min(650px, calc(100dvh - var(--agent-bottom) - 16px));
     overflow: hidden;
     border-radius: 16px;
     background: white;
@@ -808,11 +826,6 @@ td img {
     color: white;
     padding: 12px 16px;
     font-size: 16px;
-}
-
-.agent-mode {
-    color: #f0dfce;
-    font-size: 12px;
 }
 
 .agent-close {
@@ -891,9 +904,32 @@ td img {
     text-align: right;
 }
 
-.agent-draft .btn {
-    width: 100%;
-    padding: 10px;
+.agent-decision {
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+}
+
+.agent-decision p {
+    margin: 0 0 10px;
+    font-size: 13px;
+    color: var(--brown-dark);
+}
+
+.agent-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.agent-actions .btn {
+    padding: 10px 4px;
+    font-weight: 600;
+}
+
+.agent-cart-link {
+    display: block;
+    color: var(--brown);
+    margin-top: 9px;
 }
 
 .agent-form {
@@ -917,7 +953,7 @@ td img {
     font-size: 12px;
 }
 
-/* 小屏把导航分行，后台每条记录单独展示，避免横向找操作按钮。 */
+/* 长文本与小屏布局 */
 #user-name {
     max-width: 14em;
     overflow: hidden;
@@ -934,7 +970,154 @@ td img {
     min-width: 0;
     max-width: 100%;
 }
-@media (max-width: 900px) {
+/* 管理端在窄屏保留列对齐，仅让表格区域滚动，筛选栏和翻页器不跟着移动。 */
+.table-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    border-radius: var(--control-radius);
+    scrollbar-width: thin;
+    scrollbar-color: #c9b8a7 transparent;
+}
+
+.table-scroll:focus-visible {
+    outline: 2px solid var(--brown-light);
+    outline-offset: 3px;
+}
+
+.filter-panel {
+    padding: 12px var(--gutter);
+}
+.filter-panel .row {
+    gap: 8px;
+}
+.filter-panel p {
+    font-size: 12px;
+    line-height: 1.5;
+    margin: 8px 0 0;
+}
+.filter-panel .row > :is(input,select,.btn) {
+    min-width: 0;
+    height: 34px;
+}
+.order-account {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.table-scroll td img {
+    display: block;
+}
+.table-scroll tbody tr:last-child td {
+    border-bottom: 0;
+}
+.table-scroll tbody tr:hover {
+    background: #fcfaf7;
+}
+.product-desc, .order-account {
+    margin-top: 3px;
+    font-size: 12px;
+    line-height: 1.4;
+}
+#view-specs .hint {
+    color: var(--brown);
+    background: #f1e9e0;
+    border-radius: var(--control-radius);
+    padding: 8px 12px;
+}
+
+@media (min-width: 601px) {
+    .table-scroll table {
+        min-width: 736px;
+        table-layout: fixed;
+    }
+    .table-scroll :is(td, th) {
+        padding: 8px;
+        vertical-align: middle;
+        font-variant-numeric: tabular-nums;
+    }
+    .table-scroll th,
+    .table-scroll td:last-child {
+        white-space: nowrap;
+    }
+    .table-scroll :is(td, th):last-child {
+        text-align: right;
+        padding-right: 12px;
+    }
+    .table-scroll td:last-child .btn + .btn {
+        margin-left: 3px;
+    }
+    .table-scroll td.empty {
+        text-align: center;
+        padding: 32px;
+    }
+    #view-products table {
+        min-width: 744px;
+    }
+    #view-products th:nth-child(3) { width: 15%; }
+    #view-products th:nth-child(4) { width: 11%; }
+    #view-products th:nth-child(5) { width: 82px; }
+    #view-products th:nth-child(6) { width: 52px; }
+    #product-rows td:nth-child(2) > b,
+    .product-desc {
+        display: block;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        overflow: hidden;
+    }
+    #view-specs table { min-width: 522px; }
+    #view-specs td input, #view-specs td select { max-width: 100%; }
+    #view-specs td:first-child input { width: min(100%, 300px) !important; }
+    #view-users table { min-width: 786px; }
+    #view-users th:first-child { width: 52px; }
+    #view-users th:nth-child(2) { width: 17%; }
+    #view-users th:nth-child(4) { width: 113px; }
+    #view-users th:nth-child(5),
+    #view-users th:nth-child(6) { width: 72px; }
+    #view-users th:nth-child(7) { width: 106px; }
+    #view-users th:nth-child(8) { width: 206px !important; }
+    #user-rows td:nth-child(2) b,
+    #user-rows td:nth-child(3) {
+        display: block;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+    #view-orders table { min-width: 778px; }
+    #view-orders th:nth-child(1) { width: 31%; }
+    #view-orders th:nth-child(3) { width: 98px; }
+    #view-orders th:nth-child(4) { width: 84px; }
+    #view-orders th:nth-child(5) { width: 68px; }
+    #view-orders th:nth-child(6) { width: 112px; }
+    #order-rows td:first-child {
+        letter-spacing: -.15px;
+        font-variant-numeric: tabular-nums;
+    }
+    .filter-panel .row > input { flex: 0 1 224px; }
+    .filter-panel .row > select { max-width: 156px; }
+    #view-products .filter-panel .row > input { flex-basis: 176px; }
+    #view-orders .filter-panel .row > input[type=date] { flex-basis: 150px; }
+}
+
+@media (min-width: 721px) and (max-width: 1024px) {
+    .nav { padding-inline: 16px; gap: 12px; }
+    .nav .tab { padding-inline: 11px; }
+    .nav .user { gap: 8px; }
+    .nav #user-name { max-width: 106px; }
+    .page { padding: 16px 16px 106px; }
+    .panel { padding: 12px; margin-bottom: 12px; }
+    .table-scroll :is(td, th) { padding: 7px 6px; }
+    .grid, .columns { gap: 12px; }
+    .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .card img { height: 115px; }
+    .mini-order .row { gap: 6px; }
+}
+@media (min-width: 721px) and (max-width: 820px) {
+    .nav .brand small { display: none; }
+    .nav .tab { padding-inline: 8px; }
+    .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
     .nav {
         height: auto;
         min-height: 52px;
@@ -943,109 +1126,93 @@ td img {
         padding: 9px 12px;
         gap: 8px;
     }
-    .nav .brand {
-        font-size: 16px;
-        white-space: nowrap;
-    }
-    .nav .user {
-        gap: 6px;
-        margin-left: auto;
-    }
-    .nav .user button {
-        padding: 6px 9px;
-    }
-    #user-name {
-        max-width: 20vw;
-    }
-    .nav .tabs {
-        order: 3;
-        flex-basis: 100%;
-    }
-    .nav .tab {
-        flex: 1;
-        padding: 7px 2px;
-    }
-    .staff-page .nav .tabs {
-        font-size: 12px;
-    }
-    .admin-page .panel {
-        padding: 12px;
-    }
-    .admin-page .panel .row {
-        gap: 8px;
-    }
-    .admin-page .panel .row > input, .admin-page .panel .row > select {
-        flex: 1 1 115px;
-        min-width: 0;
-    }
-    .admin-page .panel .row > .spacer {
-        display: none;
-    }
-    .admin-page .panel table, .admin-page .panel tbody {
-        display: block;
-    }
-    .admin-page .panel thead {
-        display: none;
-    }
-    .admin-page .panel tr {
+    .nav .brand { font-size: 16px; white-space: nowrap; }
+    .nav .user { gap: 6px; margin-left: auto; }
+    .nav .user button { padding: 6px 9px; }
+    #user-name { max-width: 20vw; }
+    .nav .tabs { order: 3; flex-basis: 100%; }
+    .nav .tab { flex: 1; padding: 7px 2px; }
+    .staff-page .nav .tabs { font-size: 12px; }
+    .admin-page .panel { padding: 10px; }
+    .pager { flex-wrap: wrap; }
+    .pager button { min-width: 27px; padding: 0 6px; }
+    .filter-panel .row > :is(input,select) { flex: 1 1 96px; }
+    .filter-panel .spacer { display: none; }
+}
+
+/* 手机上的同一条记录用几行紧凑排列。 */
+@media (max-width: 600px) {
+    .filter-panel .row {
         display: grid;
         grid-template-columns: 1fr 1fr;
-        gap: 8px 14px;
+    }
+    .filter-panel .row > :is(input,select) {
+        width: 100% !important;
+    }
+    #view-products #p-keyword { grid-column: 1 / -1; grid-row: 1; }
+    .table-scroll :is(table,tbody) { display: block; }
+    .table-scroll thead { display: none; }
+    .table-scroll tr {
+        display: grid;
+        grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+        gap: 6px 10px;
+        padding: 11px 2px;
+        align-items: center;
         border-bottom: 1px solid var(--border);
-        padding: 14px 0;
     }
-    .admin-page .panel tr:first-child {
-        padding-top: 0;
+    .table-scroll tr:first-child { padding-top: 2px; }
+    .table-scroll tr:last-child { padding-bottom: 2px; border-bottom: 0; }
+    .table-scroll td { min-width: 0; border: none; padding: 0; }
+    .table-scroll td:last-child, .table-scroll td.empty {
+        grid-column: 1 / -1;
+        text-align: right;
     }
-    .admin-page .panel tr:last-child {
-        border: none;
-        padding-bottom: 0;
+    .table-scroll td.empty { text-align: center; padding-block: 16px; }
+    .table-scroll .btn.sm { padding: 6px 12px; }
+    #product-rows tr { grid-template-columns: 42px minmax(0,1fr) auto; }
+    #product-rows td:first-child { grid-area: 1 / 1 / 3 / 2; }
+    #product-rows td:nth-child(2) { grid-area: 1 / 2 / 2 / 3; }
+    #product-rows td:nth-child(3) { grid-area: 2 / 2 / 3 / 3; }
+    #product-rows td:nth-child(4) { grid-area: 1 / 3 / 2 / 4; text-align: right; font-weight: bold; }
+    #product-rows td:nth-child(5) { grid-area: 2 / 3 / 3 / 4; text-align: right; }
+    #product-rows td:nth-child(6) { grid-area: 3 / 1 / 4 / 3; }
+    #product-rows td:nth-child(7) { grid-area: 3 / 2 / 4 / 4; justify-self: end; }
+    #product-rows td.empty { grid-area: 1 / 1 / 2 / -1; }
+    #product-rows td:nth-child(6)::before { content: "排序 "; }
+    #product-rows td:nth-child(3), #product-rows td:nth-child(6),
+    #user-rows td:nth-child(7), #order-rows td:nth-child(6) {
+        font-size: 12px;
+        color: var(--muted);
     }
-    .admin-page .panel td {
+    .product-desc { display: none; }
+    #user-rows tr { grid-template-columns: auto minmax(0,1fr) auto; }
+    #user-rows td:first-child:not(.empty)::before { content: "#"; }
+    #user-rows td:nth-child(2) { grid-column: 2 / 4; }
+    #user-rows td:nth-child(4) { grid-column: 2 / 4; text-align: right; }
+    #user-rows td:nth-child(6) { grid-column: 2 / 4; text-align: right; }
+    #user-rows td:nth-child(7), #order-rows td:first-child { grid-column: 1 / -1; }
+    #order-rows td:nth-child(3), #order-rows td:nth-child(5) { text-align: right; }
+    #order-rows td:nth-child(5)::before { content: "取餐号 "; }
+    #order-rows td:nth-child(6) { grid-column: 1 / -1; }
+    #spec-groups .table-scroll tr {
+        grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+    }
+    #spec-groups td input, #spec-groups td select {
+        width: 100% !important;
         min-width: 0;
-        padding: 0;
-        border: none;
     }
-    .admin-page .panel td[data-label]::before {
+    #spec-groups td:nth-child(4) { grid-column: auto; }
+    #spec-groups td:last-child button { width: 100%; }
+    #spec-groups td:nth-child(-n+2)::before {
         content: attr(data-label);
         display: block;
-        font-size: 12px;
         margin-bottom: 3px;
-        color: #765f50;
-    }
-    .admin-page .panel td:last-child,
-    .admin-page #order-rows td:first-child,
-    .admin-page #user-rows td:nth-child(7) {
-        grid-column: 1 / -1;
-    }
-    .admin-page .panel td:last-child::before {
-        display: none;
-    }
-    .admin-page .panel td .btn {
-        padding: 8px 11px;
-    }
-    .admin-page #spec-groups td input,
-    .admin-page #spec-groups td select {
-        width: 100% !important;
-        max-width: 100%;
-    }
-    .admin-page #spec-groups td:nth-child(4) {
-        grid-column: auto;
-        align-self: end;
-    }
-    .admin-page #spec-groups td:nth-child(4) button {
-        width: 100%;
-    }
-    .pager {
-        flex-wrap: wrap;
-    }
-    .pager button {
-        min-width: 27px;
-        padding: 0 6px;
+        color: var(--muted);
+        font-size: 12px;
     }
 }
 @media (max-width: 600px) {
-    .nav .brand small, .cart-bar > .muted:nth-child(3) {
+    .cart-bar > .muted:nth-child(3) {
         display: none;
     }
     .nav .brand {
@@ -1107,24 +1274,15 @@ td img {
         --agent-bottom: calc(68px + env(safe-area-inset-bottom));
     }
     .agent-open {
-        flex-shrink: 0;
-        padding: 9px 10px;
+        padding: 10px 13px;
         font-size: 13px;
-        white-space: nowrap;
-        border-radius: 9px;
-        gap: 4px;
-        box-shadow: none;
-    }
-    .nav .agent-open {
-        padding: 7px 9px;
-        background: #faf2e7;
-        color: var(--brown-dark);
+        gap: 5px;
     }
     .agent-open svg {
         width: 16px;
         height: 16px;
     }
-    .nav .brand small, .nav .agent-open svg {
+    .nav .brand small {
         display: none;
     }
     .cart-bar .total {
@@ -1166,12 +1324,6 @@ td img {
     }
 }
 @media (max-width: 380px) {
-    .agent-open svg {
-        display: none;
-    }
-    .cart-bar .agent-open {
-        padding-inline: 7px;
-    }
     #user-name {
         max-width: 13vw;
     }
@@ -1184,21 +1336,6 @@ td img {
     .cart-bar .btn {
         padding: 9px 7px;
     }
-}
-
-.agent-shortcuts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 7px;
-    padding: 10px 14px 0;
-}
-.agent-shortcuts .btn {
-    border-radius: 16px;
-    color: var(--brown);
-    padding: 5px 12px;
-}
-.agent-shortcuts .btn:hover {
-    background: var(--cream);
 }
 
 .agent-reply {
@@ -1240,7 +1377,28 @@ td img {
     font-weight: 600;
     color: #98603b;
 }
-
+.agent-retired {
+    background: #f9f7f4;
+    color: var(--muted);
+}
+.agent-shortcuts {
+    display: flex;
+    gap: 6px;
+    padding: 10px 12px 0;
+    flex-wrap: wrap;
+}
+.agent-shortcuts .btn {
+    border-radius: 16px;
+    color: var(--brown);
+    padding: 6px 10px;
+    background: #fffcf9;
+}
+.agent-shortcuts .btn:hover {
+    background: var(--cream);
+}
 @media (max-width: 400px) {
+    .agent-shortcuts { gap: 4px; padding: 8px 8px 0; }
+    .agent-shortcuts .btn { padding: 6px 7px; }
+    .agent-log { padding: 12px; }
     .agent-reply { max-width: 98%; }
 }

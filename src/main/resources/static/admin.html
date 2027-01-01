@@ -24,7 +24,7 @@
 <main class="page">
     <!-- 商品管理 -->
     <section id="view-products">
-        <div class="panel">
+        <div class="panel filter-panel">
             <div class="row">
                 <select id="p-category">
                     <option value="">全部分类</option>
@@ -41,6 +41,7 @@
             </div>
         </div>
         <div class="panel">
+            <div class="table-scroll" role="region" aria-label="商品列表" tabindex="0">
             <table>
                 <thead>
                 <tr>
@@ -55,6 +56,7 @@
                 </thead>
                 <tbody id="product-rows"></tbody>
             </table>
+            </div>
             <div class="pager" id="product-pager"></div>
         </div>
     </section>
@@ -62,14 +64,14 @@
     <!-- 规格管理 -->
     <section id="view-specs" style="display:none">
         <div class="hint" style="margin:0 0 14px">
-            规格不写死在代码里：加价、停用、新增选项都在这里改，改完顾客端立刻生效。
+            按组调整选项和加价。保存后，顾客菜单会自动更新。
         </div>
         <div id="spec-groups"></div>
     </section>
 
     <!-- 账号管理 -->
     <section id="view-users" style="display:none">
-        <div class="panel">
+        <div class="panel filter-panel">
             <div class="row">
                 <input id="u-keyword" placeholder="账号 / 昵称" style="width:170px">
                 <select id="u-role">
@@ -82,9 +84,10 @@
                 <span class="spacer"></span>
                 <button class="btn primary" onclick="openUserForm()">+ 新增账号</button>
             </div>
-            <p class="muted">停用账号会保留历史订单和顾客信息。重新启用后需要重新登录。</p>
+            <p class="muted">停用保留订单与顾客资料，重新启用后需再次登录。</p>
         </div>
         <div class="panel">
+            <div class="table-scroll" role="region" aria-label="账号列表" tabindex="0">
             <table>
                 <thead>
                 <tr>
@@ -100,13 +103,14 @@
                 </thead>
                 <tbody id="user-rows"></tbody>
             </table>
+            </div>
             <div class="pager" id="user-pager"></div>
         </div>
     </section>
 
     <!-- 订单管理 -->
     <section id="view-orders" style="display:none">
-        <div class="panel">
+        <div class="panel filter-panel">
             <div class="row">
                 <select id="o-status">
                     <option value="">全部状态</option>
@@ -117,11 +121,12 @@
                     <option value="CANCELLED">已取消</option>
                 </select>
                 <input id="o-date" type="date">
-                <input id="o-keyword" placeholder="顾客昵称 / 账号 / 手机号" style="width:200px">
+                <input id="o-keyword" placeholder="订单号 / 顾客 / 手机号" style="width:200px">
                 <button class="btn" onclick="searchOrders()">查询</button>
             </div>
         </div>
         <div class="panel">
+            <div class="table-scroll" role="region" aria-label="订单列表" tabindex="0">
             <table>
                 <thead>
                 <tr>
@@ -136,6 +141,7 @@
                 </thead>
                 <tbody id="order-rows"></tbody>
             </table>
+            </div>
             <div class="pager" id="order-pager"></div>
         </div>
     </section>

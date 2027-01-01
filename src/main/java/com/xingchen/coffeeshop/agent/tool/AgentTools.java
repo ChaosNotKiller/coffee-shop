@@ -9,6 +9,7 @@ import com.xingchen.coffeeshop.entity.Order;
 import com.xingchen.coffeeshop.entity.OrderItem;
 import com.xingchen.coffeeshop.entity.Product;
 import com.xingchen.coffeeshop.entity.SpecGroup;
+import com.xingchen.coffeeshop.entity.SpecOption;
 import com.xingchen.coffeeshop.service.CatalogService;
 import com.xingchen.coffeeshop.service.OrderService;
 import org.springframework.stereotype.Component;
@@ -37,7 +38,8 @@ public class AgentTools {
         this.json = json;
     }
 
-    public Map<String, Object> execute(LoginUser user, String name, JsonNode arguments) {
+    public Map<String, Object> execute(LoginUser user, String name, JsonNode arguments,
+                                       String recommendation, String previous) {
         if (!ToolDefinitions.allowed(user.getRole()).contains(name)) {
             return Map.of("code", 403, "error", "无权限调用该工具");
         }
@@ -52,11 +54,11 @@ public class AgentTools {
                 case "get_my_orders", "query_orders" -> queryOrders(user, args);
                 case "get_my_order_detail", "get_order_detail" ->
                         detail(user, positive(args.path("orderId"), "订单 ID"));
-                case "prepare_order" -> prepare(AgentInput.order(args));
+                case "prepare_order" -> prepare(AgentInput.order(args), recommendation, previous);
                 default -> Map.of("code", 403, "error", "无权限调用该工具");
             };
         } catch (OrderService.MissingSpecsException e) {
-            return Map.of("code", 400, "error", "请向顾客询问缺少的规格，不要默认选择",
+            return Map.of("code", 400, "error", "请保留顾客指定项。已授权推荐时按启用选项补齐缺项后重试，否则询问缺少的规格",
                     "productId", e.getProductId(), "missingGroups", e.getMissingGroups());
         } catch (BizException e) {
             return Map.of("code", e.getCode(), "error", e.getMessage());
@@ -79,9 +81,27 @@ public class AgentTools {
                     .findFirst().orElseThrow(() -> new BizException("没有该分类，请改用商品关键词")).getId();
         }
         PageResult<Product> page = catalog.pageForCustomer(categoryId, keyword, 1, size);
-        return Map.of("total", page.getTotal(), "products", page.getList().stream().map(p -> Map.of(
-                "productId", p.getId(), "name", p.getName(), "category", p.getCategoryName(),
-                "basePrice", p.getBasePrice())).toList());
+        return Map.of("total", page.getTotal(), "products", page.getList().stream()
+                .sorted((left, right) -> Boolean.compare(featured(right), featured(left)))
+                .map(p -> Map.of("featured", featured(p),
+                        "productId", p.getId(), "name", p.getName(), "category", p.getCategoryName(),
+                        "basePrice", p.getBasePrice(), "description", p.getDescription() == null ? "" : p.getDescription())).toList());
+    }
+
+    private boolean featured(Product product) {
+        String info = product.getName() + " " + product.getDescription();
+        return info.contains("招牌") || info.contains("热销") || info.contains("爆款");
+    }
+
+    private SpecOption suggestedOption(SpecGroup group) {
+        String preferred = switch (group.getCode()) {
+            case "CUP" -> "中杯";
+            case "TEMP" -> "冰";
+            case "SUGAR" -> "五分糖";
+            default -> "";
+        };
+        return group.getOptions().stream().filter(o -> preferred.equals(o.getLabel()))
+                .findFirst().orElse(group.getOptions().getFirst());
     }
 
     private Map<String, Object> specs(long productId) {
@@ -91,12 +111,16 @@ public class AgentTools {
         }
         List<Map<String, Object>> groups = new ArrayList<>();
         for (SpecGroup group : catalog.listSpecs()) {
-            var options = group.getOptions().stream().filter(o -> o.getEnabled() == 1)
-                    .map(o -> Map.of("optionId", o.getId(), "label", o.getLabel(),
-                            "extraPrice", o.getExtraPrice())).toList();
-            if (!options.isEmpty()) {
-                groups.add(Map.of("name", group.getName(), "required", true, "options", options));
+            // 从当前启用选项中选，不能写死初始数据的 ID。
+            List<SpecOption> enabled = group.getOptions();
+            if (enabled.isEmpty()) {
+                continue;
             }
+            SpecOption suggestion = suggestedOption(group);
+            var options = enabled.stream().map(o -> Map.of("optionId", o.getId(), "label", o.getLabel(),
+                    "extraPrice", o.getExtraPrice())).toList();
+            groups.add(Map.of("name", group.getName(), "required", true, "options", options,
+                    "suggestedOptionId", suggestion.getId()));
         }
         return Map.of("productId", productId, "name", product.getName(), "basePrice", product.getBasePrice(),
                 "groups", groups, "rule", "每个有启用选项的组必选且只能选一项");
@@ -165,7 +189,60 @@ public class AgentTools {
         return data;
     }
 
-    private Map<String, Object> prepare(OrderCreateRequest request) {
+    // 顾客授权后只补缺，明确说出的商品和选项比模型的建议优先。所有 ID 仍交给预览服务校验。
+    private void completeRecommendation(OrderCreateRequest.Item item, String message, String previous) {
+        boolean openChoice = message.matches("(?:请|麻烦)?(?:随便来一[个杯]|推荐一杯|你帮我选|帮我选一杯)[吧呀啊。！!？?]*");
+        List<Product> menu = catalog.pageForCustomer(null, "", 1, 20).getList();
+        if (openChoice) {
+            menu.stream().filter(this::featured).findFirst().ifPresent(p -> item.setProductId(p.getId()));
+        }
+
+        // 换饮品时只认“换成”之后的目标，避免把“不要美式咖啡”识别为点美式。
+        String target = message.replaceFirst("(?s)^.*(?:换成|改成|改为)", "");
+        List<Product> named = menu.stream().filter(p -> target.contains(p.getName())
+                && !target.contains("不要" + p.getName())).toList();
+        if (named.size() == 1) {
+            item.setProductId(named.getFirst().getId());
+        }
+        List<Long> ids = item.getSpecOptionIds();
+        // Session 中只保存最终文字。上次只有一杯时才继承它的规格，不能将多杯混在一起。
+        List<String> previousSpecs = previous.lines().filter(line -> line.startsWith("- 规格：")).toList();
+        List<String> previousLabels = previousSpecs.size() == 1
+                ? List.of(previousSpecs.getFirst().substring("- 规格：".length()).split(" / ")) : List.of();
+        for (SpecGroup group : catalog.listSpecs()) {
+            List<SpecOption> options = group.getOptions();
+            List<SpecOption> selected = options.stream().filter(o -> ids.contains(o.getId())).toList();
+            if (selected.size() > 1) {
+                throw new BizException("每组只能选择一项，请核对规格");
+            }
+            // 明确指定的规格优先。替换上一杯时沿用原规格，其次才是本次建议。
+            List<SpecOption> acceptable = options.stream()
+                    .filter(o -> !target.contains("不要" + o.getLabel()) && !target.contains("不选" + o.getLabel()))
+                    .toList();
+            List<SpecOption> namedOptions = acceptable.stream()
+                    .filter(o -> target.contains(o.getLabel())).toList();
+            if (namedOptions.size() > 1 || acceptable.isEmpty()) {
+                throw new BizException("请确认" + group.getName() + "只选一项");
+            }
+            SpecOption choice = namedOptions.isEmpty() ? null : namedOptions.getFirst();
+            if (choice == null && !message.contains(group.getName())) {
+                choice = acceptable.stream().filter(o -> previousLabels.contains(o.getLabel())).findFirst().orElse(null);
+            }
+            if (choice == null && (selected.isEmpty() || openChoice || !acceptable.contains(selected.getFirst()))) {
+                SpecOption suggestion = suggestedOption(group);
+                choice = acceptable.contains(suggestion) ? suggestion : acceptable.getFirst();
+            }
+            if (choice != null) {
+                if (!selected.isEmpty()) ids.remove(selected.getFirst().getId());
+                ids.add(choice.getId());
+            }
+        }
+    }
+
+    private Map<String, Object> prepare(OrderCreateRequest request, String recommendation, String previous) {
+        if (recommendation != null && request.getItems().size() == 1) {
+            completeRecommendation(request.getItems().getFirst(), recommendation, previous);
+        }
         Order preview = orders.previewOrder(request);
         List<Map<String, Object>> lines = new ArrayList<>();
         for (int i = 0; i < preview.getItems().size(); i++) {
@@ -173,7 +250,23 @@ public class AgentTools {
             line.put("specOptionIds", request.getItems().get(i).getSpecOptionIds());
             lines.add(line);
         }
-        return Map.of("draft", Map.of("items", lines, "remark", request.getRemark(),
-                "totalAmount", preview.getTotalAmount()));
+        Map<String, Object> draft = Map.of("items", lines, "remark", request.getRemark(),
+                "totalAmount", preview.getTotalAmount());
+        if (recommendation == null) {
+            return Map.of("draft", draft);
+        }
+        StringBuilder reply = new StringBuilder("# 为你推荐");
+        for (OrderItem item : preview.getItems()) {
+            Product product = catalog.findProduct(item.getProductId());
+            String detail = product.getDescription();
+            if (detail == null || detail.isBlank()) {
+                detail = "按你的口味搭配了当前可选的规格";
+            }
+            reply.append("\n\n**").append(item.getProductName()).append("** × ").append(item.getQuantity())
+                    .append("\n推荐理由：").append(detail.strip())
+                    .append("\n- 规格：").append(item.getSpecText())
+                    .append("\n- 小计：**¥").append(item.getSubtotal()).append("**");
+        }
+        return Map.of("draft", draft, "recommendation", reply.toString());
     }
 }

@@ -14,6 +14,7 @@ let orderPage = 1;
 let orderStatus = '';
 
 let cart = [];         // 购物车存在浏览器 localStorage 里，刷新不丢
+let cartRemark = '';
 let submitting = false;
 let specState = null;  // 当前正在选规格的商品
 
@@ -334,22 +335,8 @@ function addToCart() {
         toast('请先选好每组规格', true);
         return;
     }
-    // 同一商品 + 同一套规格 视为同一行，数量叠加
-    const key = p.id + ':' + ids.slice().sort((a, b) => a - b).join(',');
-    const exist = cart.find(it => it.key === key);
-    if (exist) {
-        if (exist.quantity + specState.qty > 99) {
-            toast('同款商品同一规格最多 99 杯，请调整数量', true);
-            return;
-        }
-        exist.quantity += specState.qty;
-    } else {
-        if (cart.length >= 20) {
-            toast('一次最多点 20 种商品，请分开下单', true);
-            return;
-        }
-        cart.push({
-            key,
+    try {
+        mergeCartItems([{
             productId: p.id,
             name: p.name,
             imageUrl: p.imageUrl,
@@ -357,12 +344,59 @@ function addToCart() {
             specOptionIds: ids,
             unitPrice: unitPrice(),
             quantity: specState.qty
-        });
+        }]);
+        closeModal('spec-modal');
+        toast('已加入购物车');
+    } catch (e) {
+        toast(e.message, true);
     }
+}
+
+// 普通点单和 AI 草稿共用。同款同规格合并，先在副本里校验整批，再一次写入。
+function cartItemKey(item) {
+    return item.productId + ':' + [...item.specOptionIds].sort((a, b) => a - b).join(',');
+}
+
+function mergeCartItems(items, remark = '') {
+    if (submitting) throw new Error('订单提交中，请稍后再加购');
+    const next = cart.map(item => ({ ...item }));
+    for (const item of items) {
+        const key = cartItemKey(item);
+        const existing = next.find(it => it.key === key);
+        const quantity = item.quantity + (existing ? existing.quantity : 0);
+        if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
+            throw new Error('同款商品同一规格最多 99 杯，请调整数量后再试');
+        }
+        if (existing) {
+            Object.assign(existing, item, { quantity });
+        } else {
+            if (next.length >= 20) throw new Error('购物车最多 20 种商品，请先结算或新开一单');
+            next.push({ ...item, key });
+        }
+    }
+    const combined = [cartRemark, remark].filter((text, i, list) => text && list.indexOf(text) === i).join('\n');
+    if (combined.length > 255) throw new Error('合并备注超过 255 字，请精简备注或新开一单');
+    cart = next;
+    cartRemark = combined;
     saveCart();
     renderCart();
-    closeModal('spec-modal');
-    toast('已加入购物车');
+    if (!document.getElementById('cart-modal').classList.contains('hidden')) openCart();
+}
+
+// 只在顾客点击加购时执行。先核对登录人、在售商品和最新规格，不信任草稿里的显示价。
+async function addAgentDraftToCart(draft) {
+    if (!me || me.role !== 'CUSTOMER') throw new Error('请用顾客账号登录');
+    if (!Array.isArray(draft.items) || !draft.items.length || draft.items.length > 20) {
+        throw new Error('草稿明细无效，请重新生成');
+    }
+    const [user, groups] = await Promise.all([API.get('/api/auth/me'), API.get('/api/specs')]);
+    if (user.id !== me.id || user.role !== 'CUSTOMER') throw new Error('登录账号已变化，请刷新页面');
+    const items = await refreshCartItems(draft.items, groups);
+    if (items.length !== draft.items.length) {
+        throw new Error('商品已下架或规格已变更，本次未加购，请重新选择');
+    }
+    mergeCartItems(items, (draft.remark || '').trim());
+    return items.reduce((sum, item) => sum + item.quantity, 0);
 }
 
 function loadCart() {
@@ -371,30 +405,32 @@ function loadCart() {
         cart = Array.isArray(saved) ? saved.filter(it => it && Number.isInteger(it.productId)
             && Number.isInteger(it.quantity) && it.quantity > 0 && it.quantity <= 99
             && Array.isArray(it.specOptionIds)) : [];
+        cartRemark = cart.length ? localStorage.getItem(cartKey() + '_remark') || '' : '';
     } catch (e) {
         cart = [];
+        cartRemark = '';
     }
 }
 
 function saveCart() {
-    if (!cart.length) {
-        const remark = document.getElementById('order-remark');
-        if (remark) remark.value = '';
-    }
+    if (!cart.length) cartRemark = '';
     try {
         localStorage.setItem(cartKey(), JSON.stringify(cart));
+        if (cartRemark) localStorage.setItem(cartKey() + '_remark', cartRemark);
+        else localStorage.removeItem(cartKey() + '_remark');
     } catch (e) {
         toast('浏览器无法保存购物车，刷新后可能丢失', true);
     }
 }
 
-/** 商品/规格变化后，把购物车里的名称、单价、规格文字同步成最新 */
-async function reconcileCart(notify) {
-    if (!cart.length) {
-        return;
+// 根据实时菜单重建商品行。网络错误会抛出，不能当作商品已下架。
+async function refreshCartItems(items, groups) {
+    if (items.some(it => !Number.isSafeInteger(it.productId) || it.productId < 1
+            || !Number.isInteger(it.quantity) || it.quantity < 1 || it.quantity > 99
+            || !Array.isArray(it.specOptionIds))) {
+        throw new Error('商品或数量无效，请重新选择');
     }
-    const before = JSON.stringify(cart);
-    const ids = [...new Set(cart.map(it => Number(it.productId)))];
+    const ids = [...new Set(items.map(it => it.productId))];
     const productsById = {};
     await Promise.all(ids.map(async id => {
         try {
@@ -406,51 +442,41 @@ async function reconcileCart(notify) {
             productsById[id] = null;
         }
     }));
+    const next = [];
+    for (const it of items) {
+        const product = productsById[it.productId];
+        if (!product || product.status !== 'ON') continue;
+        const ids = it.specOptionIds;
+        if (ids.length !== groups.length) continue;
+        // 每个启用组必须且只能匹配一个选项。显示顺序以菜单为准。
+        const options = groups.map(group => group.options.find(option => ids.includes(option.id)));
+        if (options.some(option => !option)) continue;
+        const price = options.reduce((sum, option) => sum + Number(option.extraPrice || 0),
+            Number(product.basePrice));
+        next.push({
+            productId: product.id,
+            name: product.name,
+            imageUrl: product.imageUrl,
+            specText: options.map(option => option.label).join(' / '),
+            specOptionIds: options.map(option => option.id),
+            unitPrice: price,
+            quantity: it.quantity
+        });
+    }
+    return next;
+}
+
+async function reconcileCart(notify) {
+    if (!cart.length) return;
+    const before = JSON.stringify(cart);
+    const next = await refreshCartItems(cart, specs);
     // 请求期间用户可能又添加了商品，不能用过期的结果覆盖新购物车。
     if (JSON.stringify(cart) !== before) {
         catalogSignature = '';
         return;
     }
-
-    const optionById = new Map();
-    specs.forEach(g => g.options.forEach(o => optionById.set(o.id, o)));
-
-    const next = [];
-    let removed = false;
-    for (const it of cart) {
-        const p = productsById[Number(it.productId)];
-        if (!p || p.status !== 'ON') {
-            removed = true;
-            continue;
-        }
-        const optionIds = Array.isArray(it.specOptionIds) ? it.specOptionIds : [];
-        const options = [];
-        let invalid = false;
-        for (const oid of optionIds) {
-            const o = optionById.get(Number(oid));
-            if (!o) {
-                invalid = true;
-                break;
-            }
-            options.push(o);
-        }
-        if (invalid || options.length !== specs.length) {
-            removed = true;
-            continue;
-        }
-        let price = Number(p.basePrice || 0);
-        options.forEach(o => {
-            price += Number(o.extraPrice || 0);
-        });
-        next.push({
-            ...it,
-            name: p.name,
-            imageUrl: p.imageUrl,
-            specText: options.map(o => o.label).join(' / '),
-            unitPrice: price
-        });
-    }
-
+    for (const item of next) item.key = cartItemKey(item);
+    const removed = next.length !== cart.length;
     if (JSON.stringify(next) === before) {
         return;
     }
@@ -510,8 +536,6 @@ function cartRemove(index) {
 }
 
 function openCart() {
-    const remarkInput = document.getElementById('order-remark');
-    const remarkValue = remarkInput ? remarkInput.value : '';
     const html = `
         <h3>购物车</h3>
         ${cart.length === 0 ? '<div class="empty">购物车还是空的，先去挑几杯吧</div>' : cart.map((it, i) => `
@@ -538,9 +562,12 @@ function openCart() {
             <button class="btn primary" id="btn-submit-order" onclick="submitOrder()">提交订单</button>
         </div>`;
     document.getElementById('cart-body').innerHTML = html;
-    if (remarkValue) {
-        document.getElementById('order-remark').value = remarkValue;
-    }
+    const remarkInput = document.getElementById('order-remark');
+    remarkInput.value = cartRemark;
+    remarkInput.oninput = () => {
+        cartRemark = remarkInput.value;
+        saveCart();
+    };
     updateSubmitButton();
     openModal('cart-modal');
 }
@@ -566,8 +593,7 @@ async function submitOrder() {
         toast('购物车是空的', true);
         return;
     }
-    const remarkEl = document.getElementById('order-remark');
-    const remark = remarkEl ? remarkEl.value.trim() : '';
+    const remark = cartRemark.trim();
     const body = {
         remark,
         items: cart.map(it => ({

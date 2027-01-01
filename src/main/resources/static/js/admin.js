@@ -115,8 +115,8 @@ async function loadProducts() {
         <tr>
             <td><img src="${esc(p.imageUrl || '')}" alt=""></td>
             <td>
-                <b>${esc(p.name)}</b>
-                <div class="muted" style="font-size:12px">${esc(p.description || '')}</div>
+                <b title="${esc(p.name)}">${esc(p.name)}</b>
+                <div class="muted product-desc" title="${esc(p.description || '')}">${esc(p.description || '')}</div>
             </td>
             <td>${esc(p.categoryName || '')}</td>
             <td>¥${money(p.basePrice)}</td>
@@ -239,6 +239,7 @@ async function loadSpecs() {
                     <span class="muted" style="font-size:12px">（${esc(g.code)}）</span>
                 </h2>
             </div>
+            <div class="table-scroll" role="region" aria-label="规格选项" tabindex="0">
             <table>
                 <thead>
                 <tr>
@@ -271,6 +272,7 @@ async function loadSpecs() {
                 </tr>
                 </tbody>
             </table>
+            </div>
         </div>`).join('');
     labelRows('#view-specs');
 }
@@ -348,8 +350,8 @@ async function loadUsers() {
     document.getElementById('user-rows').innerHTML = data.list.map(u => `
         <tr>
             <td>${u.id}</td>
-            <td><b>${esc(u.username)}</b></td>
-            <td>${esc(u.nickname)}</td>
+            <td><b title="${esc(u.username)}">${esc(u.username)}</b></td>
+            <td title="${esc(u.nickname)}">${esc(u.nickname)}</td>
             <td>${esc(u.phone || '-')}</td>
             <td>${roleBadge(u.role)}</td>
             <td><span class="badge ${u.enabled ? 'DONE' : 'CANCELLED'}">${u.enabled ? '启用' : '停用'}</span></td>
@@ -489,7 +491,7 @@ async function loadOrders() {
     document.getElementById('order-rows').innerHTML = data.list.map(o => `
         <tr>
             <td>${esc(o.orderNo)}</td>
-            <td>${esc(o.customerName || '-')}<div class="muted" style="font-size:12px">${esc(o.customerUsername || '')}</div></td>
+            <td>${esc(o.customerName || '-')}<div class="muted order-account" title="${esc(o.customerUsername || '')}">${esc(o.customerUsername || '')}</div></td>
             <td>¥${money(o.totalAmount)}</td>
             <td>${statusBadge(o.status)}</td>
             <td>${esc(o.pickupNo || '-')}</td>
