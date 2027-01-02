@@ -11,7 +11,7 @@ if not defined DB_PASSWORD set "DB_PASSWORD=12345678"
 rem ---------- AI assistant config (optional) ----------
 if not defined OPENAI_BASE_URL set "OPENAI_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1"
 if not defined OPENAI_API_KEY set "OPENAI_API_KEY="
-if not defined OPENAI_MODEL set "OPENAI_MODEL=qwen-plus"
+if not defined OPENAI_MODEL set "OPENAI_MODEL=deepseek-v4.1-flash-1214"
 
 rem ---------- Find the jar matching the version declared in pom.xml ----------
 set "APP_VERSION="

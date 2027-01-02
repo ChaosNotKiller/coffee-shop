@@ -37,10 +37,10 @@ coffee:
     enabled: true
     # auto 按 base-url 域名自动识别百炼，普通 OpenAI 兼容平台不用改
     provider: ${LLM_PROVIDER:auto}
-    # 三个核心配置：地址、Key、模型（不填时默认连接百炼 qwen-plus）
+    # 三个核心配置：地址、Key、模型（不填时默认连接百炼 deepseek-v4.1-flash-1214）
     base-url: ${OPENAI_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
     api-key: ${OPENAI_API_KEY:}
-    model: ${OPENAI_MODEL:qwen-plus}
+    model: ${OPENAI_MODEL:deepseek-v4.1-flash-1214}
     timeout-seconds: 60
     # 仅百炼模式下发送 enable_thinking=false；模型不支持该参数时改为 false
     send-thinking-flag: true

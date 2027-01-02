@@ -50,7 +50,7 @@ public class AgentTools {
             }
             return switch (name) {
                 case "search_products" -> search(args);
-                case "get_product_specs" -> specs(positive(args.path("productId"), "商品 ID"));
+                case "get_product_specs" -> specs(positive(args.path("productId"), "商品 ID"), recommendation != null);
                 case "get_my_orders", "query_orders" -> queryOrders(user, args);
                 case "get_my_order_detail", "get_order_detail" ->
                         detail(user, positive(args.path("orderId"), "订单 ID"));
@@ -104,7 +104,7 @@ public class AgentTools {
                 .findFirst().orElse(group.getOptions().getFirst());
     }
 
-    private Map<String, Object> specs(long productId) {
+    private Map<String, Object> specs(long productId, boolean recommend) {
         Product product = catalog.findProduct(productId);
         if (!"ON".equals(product.getStatus())) {
             throw new BizException("该商品已下架");
@@ -116,11 +116,14 @@ public class AgentTools {
             if (enabled.isEmpty()) {
                 continue;
             }
-            SpecOption suggestion = suggestedOption(group);
             var options = enabled.stream().map(o -> Map.of("optionId", o.getId(), "label", o.getLabel(),
                     "extraPrice", o.getExtraPrice())).toList();
-            groups.add(Map.of("name", group.getName(), "required", true, "options", options,
-                    "suggestedOptionId", suggestion.getId()));
+            Map<String, Object> fields = new LinkedHashMap<>();
+            fields.put("name", group.getName());
+            fields.put("required", true);
+            fields.put("options", options);
+            if (recommend) fields.put("suggestedOptionId", suggestedOption(group).getId());
+            groups.add(fields);
         }
         return Map.of("productId", productId, "name", product.getName(), "basePrice", product.getBasePrice(),
                 "groups", groups, "rule", "每个有启用选项的组必选且只能选一项");
@@ -252,21 +255,20 @@ public class AgentTools {
         }
         Map<String, Object> draft = Map.of("items", lines, "remark", request.getRemark(),
                 "totalAmount", preview.getTotalAmount());
-        if (recommendation == null) {
-            return Map.of("draft", draft);
-        }
-        StringBuilder reply = new StringBuilder("# 为你推荐");
+        // 文本和卡片都来自同一次实际计价，不让模型另报金额或声称已付款。
+        StringBuilder reply = new StringBuilder(recommendation == null ? "# 待确认草稿" : "# 为你推荐");
         for (OrderItem item : preview.getItems()) {
-            Product product = catalog.findProduct(item.getProductId());
-            String detail = product.getDescription();
-            if (detail == null || detail.isBlank()) {
-                detail = "按你的口味搭配了当前可选的规格";
+            reply.append("\n\n**").append(item.getProductName()).append("** × ").append(item.getQuantity());
+            if (recommendation != null) {
+                String detail = catalog.findProduct(item.getProductId()).getDescription();
+                reply.append("\n推荐理由：").append(detail == null || detail.isBlank()
+                        ? "按你的口味搭配了当前可选的规格" : detail.strip());
             }
-            reply.append("\n\n**").append(item.getProductName()).append("** × ").append(item.getQuantity())
-                    .append("\n推荐理由：").append(detail.strip())
-                    .append("\n- 规格：").append(item.getSpecText())
+            reply.append("\n- 规格：").append(item.getSpecText())
                     .append("\n- 小计：**¥").append(item.getSubtotal()).append("**");
         }
-        return Map.of("draft", draft, "recommendation", reply.toString());
+        if (!request.getRemark().isBlank()) reply.append("\n\n备注：").append(request.getRemark());
+        reply.append("\n\n预估合计 **¥").append(preview.getTotalAmount()).append("**");
+        return Map.of("draft", draft, "summary", reply.toString());
     }
 }

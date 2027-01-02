@@ -324,6 +324,7 @@
         try {
             const result = await API.request('/api/agent/chat', { method: 'POST', body: { message } });
             pending.remove();
+            if (customer && result.retireDraft) retireDraft();
             const reply = showReply(result.reply);
             if (customer && result.draft) {
                 showDraft(result.draft);

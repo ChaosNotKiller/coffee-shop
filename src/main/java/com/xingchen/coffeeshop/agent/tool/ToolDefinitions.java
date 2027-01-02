@@ -32,9 +32,9 @@ public class ToolDefinitions {
         Map<String, Object> status = Map.of("type", "string", "enum", staff ? STAFF_STATUSES : ALL_STATUSES);
         for (String name : allowed(role)) {
             switch (name) {
-                case "search_products" -> tools.add(function(name, "查上架商品及简介，推荐时按简介中的招牌、热销标记优先，不能虚构销量。支持商品名、分类名或分类 ID",
+                case "search_products" -> tools.add(function(name, "查询在售菜单。只按商品名片段或已知分类筛选。多款、预算或不确定分类时用 size=20 查全，再选符合条件的商品。",
                         Map.of("keyword", KEYWORD, "category", KEYWORD, "categoryId", ID, "size", SIZE)));
-                case "get_product_specs" -> tools.add(function(name, "查上架商品、必选组、可用选项和加价。suggestedOptionId 仅供顾客授权代选时参考",
+                case "get_product_specs" -> tools.add(function(name, "只查询规格和加价，不生成草稿。信息完整后必须再调用 prepare_order。",
                         Map.of("productId", ID), "productId"));
                 case "get_my_orders" -> tools.add(function(name, "查询当前顾客自己的订单，默认按最新排列",
                         Map.of("status", status, "page", ID, "size", SIZE)));
@@ -55,7 +55,7 @@ public class ToolDefinitions {
                                     "productId", ID, "quantity", Map.of("type", "integer", "minimum", 1, "maximum", 99),
                                     "specOptionIds", Map.of("type", "array", "items", ID, "uniqueItems", true)),
                             "productId", "quantity", "specOptionIds");
-                    tools.add(function(name, "仅生成或替换待确认草稿，不会下单。顾客说随便、你帮我选、推荐一杯或其他随便即授权补全未指定项，默认一杯，按真实启用的规格 ID 优先选中杯、冰、五分糖，明确要求必须保留。换饮品时重做整份草稿。未授权时缺项需询问。",
+                    tools.add(function(name, "显示草稿卡片的唯一工具，不会下单。点单信息完整、明确授权推荐、补齐规格、修改数量或备注时必须调用，一次传全部商品和启用的选项 ID。仅询价不调用。未授权的缺项先问。",
                             Map.of("items", Map.of("type", "array", "items", line, "minItems", 1, "maxItems", 20),
                                     "remark", Map.of("type", "string", "maxLength", 255)), "items"));
                 }
